@@ -1,0 +1,10 @@
+say "start"
+select
+ when a then do
+   x = 1
+   end
+ otherwise do
+   x = 2
+   end
+ end
+exit

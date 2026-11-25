@@ -1,0 +1,3 @@
+class Demo
+   method main(s=String[]) static
+      say "hi"

@@ -1,0 +1,14 @@
+/* Developed with AI assistance from Claude Opus 5.5 (Anthropic) -- 18 Nov 2026 */
+/* test-profile.the -- for the interactive PrefixMacros test in CRXTHE.
+   CRXTHE's Regina defaults (cursor, PF-key line, F4 = cursor prefix),
+   then the settings of Adrian Sutherland's pfxsetup-original (XEDIT
+   compatibility, mixed case, insert mode off), then the prefix synonyms
+   by file type from tools\PrefixMacros\setup\pfx.the. */
+'macro profile_regina'
+'set compat xedit xedit xedit'
+'set case mixed respect respect respect mixed mixed'
+/* CRXTHE's cursor styles again, after the XEDIT compatibility settings */
+'set cursorstyle insert ibeam steady'
+'set cursorstyle overwrite block steady'
+'set insertmode off'
+'macro pfx'
