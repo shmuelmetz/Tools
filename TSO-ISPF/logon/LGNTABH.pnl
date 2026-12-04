@@ -1,0 +1,25 @@
+)ATTR DEFAULT(%+_)
+/* LGNTABH: help for LGNTAB (panels LGNTAB0 and LGNTAB1).            */
+)BODY EXPAND(//)
+%TUTORIAL /-/ Logical Screens Started with ISPF /-/ TUTORIAL
+%Command ===>_ZCMD
++
++ Each row names a logical screen that ISPF creates when it starts.
++
+%  Screen name   +2-8 characters; SWAP name goes to the screen.
+%  Sequence      +the order in which the screens are started.
+%  Initial option+an option of the ISPF primary option menu, such as 3.4,
++                 or a dialog: PANEL(name), CMD(name parms), PGM(name).
+%  Application ID+optional; the option runs under NEWAPPL(id) PASSLIB.
+%  Libraries     +set up for that screen only: ALTLIB for execs and CLISTs,
++                 LIBDEF for panels, messages, skeletons, tables, load.
++                 Each list must be all fixed (one LRECL) or all variable.
++
++ On%End+the table is saved, and the initial command stack is stored in
++ the ISPF profile.  LGNSTART starts ISPF with it at the next LOGON; or
++ start ISPF yourself with%ISPF LGNSTK+.  The first screen is the
++ ordinary primary option menu; ISPF ends up on the first table screen.
+)PROC
+  &ZCONT = LGNTABH
+  &ZUP = LGNTABH
+)END

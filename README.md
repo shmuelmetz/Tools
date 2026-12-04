@@ -3,7 +3,10 @@
 Scripting tools by Seymour J. Metz (H: Shmuel שמואל בן לייביש ולאה).
 
 A mix of ooRexx and Perl utilities. All tools use environment variables
-for site-specific defaults; no personal paths are hardcoded.
+for site-specific defaults; no personal paths are hardcoded. The
+exception is TSO-ISPF: TSO/E has only REXX (ooRexx runs on Linux,
+Linux on Z included, but not under TSO), so that code is classic
+TSO/E REXX, and its site defaults are in a configuration member.
 
 ## Tools
 
@@ -79,6 +82,21 @@ make export     # copy them to the web site (PERSONAL_WEB)
 
 Design notes: `docs/prefix-macro-framework.md` and
 `docs/prefix-macro-human-factors.md`.
+
+### TSO-ISPF (TSO/E REXX and ISPF, z/OS)
+
+Templates for ISPF dialog artifacts (panels, messages, skeletons,
+dialog and table execs, edit macros), and a facility for customizing
+a TSO/E LOGON: `LGNSTART` allocates or concatenates the user's
+libraries with BPXWDYN (FB and VB under separate ddnames), queues
+TSOLIB and the ISPF start for READY, and starts the logical screens
+defined in an ISPF table (`LGNTAB`, `LGNSCRN`). Site-specific values
+are in a configuration member. See `TSO-ISPF/README.md`.
+
+Planned: a dialog to maintain a library of JCL prototypes with
+variables and a library of invocations with their variable values
+(kept with table services), submitting an invocation through file
+tailoring.
 
 ### xmiread (ooRexx and Python)
 

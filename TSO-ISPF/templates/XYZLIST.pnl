@@ -1,0 +1,24 @@
+)ATTR DEFAULT(%+_)
+/* XYZLIST: table-display (TBDISPL) panel template, used by XYZTBL.  */
+/* The )MODEL line is repeated once per table row.  Z is a          */
+/* placeholder name; .ZVARS supplies the real names in order.       */
+/* The scroll field (AMT) must be the input field right after ZCMD. */
+  # TYPE(OUTPUT) INTENS(LOW) CAPS(OFF) JUST(LEFT)
+  @ TYPE(INPUT) INTENS(HIGH) CAPS(ON) JUST(LEFT) PAD(' ')
+)BODY EXPAND(//)
+%/-/ XYZ Table /-/
+%Command ===>_ZCMD                                            %Scroll ===>_AMT +
++
++Line commands:%S+select  %D+delete  %I+insert          Primary command:%ADD
++
+%S  Key       Description
+)MODEL
+@Z+ #XYZKEY  +#XYZDESC                                                       +
+)INIT
+  .ZVARS = '(XYZSEL)'
+  .HELP = XYZHELP
+  IF (&AMT = &Z)
+    &AMT = PAGE
+)PROC
+  VER (&XYZSEL,LIST,S,D,I)
+)END

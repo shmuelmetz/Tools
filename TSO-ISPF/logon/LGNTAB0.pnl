@@ -1,0 +1,22 @@
+)ATTR DEFAULT(%+_)
+/* LGNTAB0: list of logical screens (table LGNSCRT), for LGNTAB.     */
+  # TYPE(OUTPUT) INTENS(LOW) CAPS(OFF) JUST(LEFT)
+  @ TYPE(INPUT) INTENS(HIGH) CAPS(ON) JUST(LEFT) PAD(' ')
+)BODY EXPAND(//)
+%/-/ Logical Screens Started with ISPF /-/
+%Command ===>_ZCMD                                            %Scroll ===>_AMT +
++
++Line commands:%S+edit %D+delete %I+insert      Primary commands:%ADD %CANCEL
++%End+saves the table; the screens are created the next time ISPF starts.
++
+%S Seq Name     Initial option           Description
+)MODEL
+@Z#Z  #LSNAME  #LSOPT                   #LSDESC                              +
+)INIT
+  .ZVARS = '(LSSEL LSSEQ)'
+  .HELP = LGNTABH
+  IF (&AMT = &Z)
+    &AMT = PAGE
+)PROC
+  VER (&LSSEL,LIST,S,D,I)
+)END

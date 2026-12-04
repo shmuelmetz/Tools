@@ -1,0 +1,49 @@
+)ATTR DEFAULT(%+_)
+/* LGNTAB1: one logical screen (a row of table LGNSCRT), for LGNTAB. */
+/* The library fields are scrollable ()FIELD section): LEFT/RIGHT    */
+/* scroll them, and ZEXPAND (assign it to a PF key) edits the whole  */
+/* list in a pop-up window.  LGFLEN is set by LGNTAB.                */
+  ! TYPE(INPUT) INTENS(HIGH) CAPS(OFF) JUST(LEFT) PAD(' ')
+)BODY EXPAND(//)
+%/-/ Logical Screen: &LGMODE /-/
+%Command ===>_ZCMD                                                            +
++
++ Screen name    ===>_LSNAME  +  2-8 characters; SWAP name uses it
++ Sequence       ===>_Z  +       order in which the screens are started
++ Initial option ===>!LSOPT                                                   +
++                    an ISPF option (3.4), or PANEL(...), CMD(...), PGM(...)
++ Application ID ===>_Z   +      optional NEWAPPL ID for the option
++ Description    ===>!LSDESC                                  +
++
++ Libraries for this screen: cataloged names, unquoted, blank between.
++ Fixed and variable record formats cannot share one ddname, so each list
++ must be all FB (one LRECL) or all VB.  REXX execs may go in either the
++ EXEC or the CLIST list; in the CLIST list they need the REXX comment.
++ REXX execs (ALTLIB EXEC)  ===>_LSEXEC                                       +
++ CLISTs     (ALTLIB CLIST) ===>_LSCLIST                                      +
++ Panels     (ISPPLIB)      ===>_LSPLIB                                       +
++ Messages   (ISPMLIB)      ===>_LSMLIB                                       +
++ Skeletons  (ISPSLIB)      ===>_LSSLIB                                       +
++ Tables     (ISPTLIB)      ===>_LSTLIB                                       +
++ Load mods  (ISPLLIB)      ===>_LSLLIB                                       +
++
++ Press%Enter+to save,%End+to cancel.
+)INIT
+  .ZVARS = '(LSSEQ LSAPPL)'
+  .HELP = LGNTABH
+  IF (&LGMODE = EDIT)
+    .ATTR(LSNAME) = 'TYPE(OUTPUT) INTENS(HIGH)'
+    .CURSOR = LSOPT
+)PROC
+  VER (&LSNAME,NB,NAME)
+  VER (&LSSEQ,NB,NUM)
+  VER (&LSAPPL,NAME)
+)FIELD
+  FIELD(LSEXEC) LEN(LGFLEN)
+  FIELD(LSCLIST) LEN(LGFLEN)
+  FIELD(LSPLIB) LEN(LGFLEN)
+  FIELD(LSMLIB) LEN(LGFLEN)
+  FIELD(LSSLIB) LEN(LGFLEN)
+  FIELD(LSTLIB) LEN(LGFLEN)
+  FIELD(LSLLIB) LEN(LGFLEN)
+)END

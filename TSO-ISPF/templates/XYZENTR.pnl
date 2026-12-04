@@ -1,0 +1,24 @@
+)ATTR DEFAULT(%+_)
+/* XYZENTR: data-entry panel template, displayed by XYZDLG.          */
+/* ! is a mixed-case input field; # is an output field.              */
+  ! TYPE(INPUT) INTENS(HIGH) CAPS(OFF) JUST(LEFT) PAD(' ')
+  # TYPE(OUTPUT) INTENS(LOW) CAPS(OFF) JUST(LEFT)
+)BODY EXPAND(//)
+%/-/ XYZ Data Entry /-/
+%Command ===>_ZCMD                                                            +
++
++  Data set name ===>_XYZDSN                                        +
++  Member        ===>_XYZMEM  +
++  Description   ===>!XYZDESC                                       +
++  Last saved    :   #XYZUPD                +
++
++  Press%Enter+to save,%End+to leave.
+)INIT
+  .HELP = XYZHELP
+  IF (&XYZDSN = &Z)
+    .CURSOR = XYZDSN
+)PROC
+  VER (&XYZDSN,NB,DSNAME)
+  VER (&XYZMEM,NAME)
+  VPUT (XYZDSN XYZMEM) PROFILE
+)END

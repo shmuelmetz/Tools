@@ -1,0 +1,27 @@
+)ATTR DEFAULT(%+_)
+/* XYZMENU: selection panel (menu) template.                        */
+/* Replace XYZ with the application prefix throughout.               */
+/* Default attributes: % text high, + text low, _ input high.        */
+  $ TYPE(TEXT) INTENS(LOW) COLOR(TURQ)
+)BODY EXPAND(//)
+%/-/ XYZ Application /-/
+%Option ===>_ZCMD                                                             +
++
+%  1 +Enter       $Enter or change data           (dialog XYZDLG)
+%  2 +List        $Display and update the table   (dialog XYZTBL)
+%  X +Exit        $Leave the application
++
+)INIT
+  .HELP = XYZHELP
+  .CURSOR = ZCMD
+)PROC
+  /* TRUNC keeps the first level of a multi-level option (2.1);     */
+  /* .TRAIL holds the rest, passed on to the next menu as ZTRAIL.   */
+  &ZSEL = TRANS(TRUNC(&ZCMD,'.')
+                1,'CMD(%XYZDLG)'
+                2,'CMD(%XYZTBL)'
+                X,'EXIT'
+              ' ',' '
+                *,'?')
+  &ZTRAIL = .TRAIL
+)END

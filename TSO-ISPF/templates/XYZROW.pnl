@@ -1,0 +1,21 @@
+)ATTR DEFAULT(%+_)
+/* XYZROW: table-row panel template, used by XYZTBL to add a row     */
+/* (XYZMODE = ADD) or change one (XYZMODE = EDIT).  When editing,    */
+/* the key is shown as output so that TBPUT finds the same row.      */
+  ! TYPE(INPUT) INTENS(HIGH) CAPS(OFF) JUST(LEFT) PAD(' ')
+)BODY EXPAND(//)
+%/-/ XYZ Table Row: &XYZMODE /-/
+%Command ===>_ZCMD                                                            +
++
++  Key         ===>_XYZKEY  +
++  Description ===>!XYZDESC                                             +
++
++  Press%Enter+to save,%End+to cancel.
+)INIT
+  .HELP = XYZHELP
+  IF (&XYZMODE = EDIT)
+    .ATTR(XYZKEY) = 'TYPE(OUTPUT) INTENS(HIGH)'
+    .CURSOR = XYZDESC
+)PROC
+  VER (&XYZKEY,NB,NAME)
+)END

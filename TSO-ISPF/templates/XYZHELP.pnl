@@ -1,0 +1,19 @@
+)ATTR DEFAULT(%+_)
+/* XYZHELP: help (tutorial) panel template.                          */
+/* ZCONT names the next panel in sequence (Enter); ZUP the parent    */
+/* (Up).  A single-page help panel names itself in both.             */
+)BODY EXPAND(//)
+%TUTORIAL /-/ XYZ Application /-/ TUTORIAL
+%Command ===>_ZCMD
++
++  This application lets you ...
++
++  Options:
+%    1 +Enter    - enter or change data.
+%    2 +List     - display the table; line commands S, D and I.
++
++  Press%End+to return.
+)PROC
+  &ZCONT = XYZHELP
+  &ZUP = XYZHELP
+)END
