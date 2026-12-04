@@ -113,9 +113,11 @@ name as it is -- a Windows device name such as `CON`, a character the
 file system refuses, a byte the code page does not define, or a name
 whose file would be the same as another member's or as `$DIRLIST.txt`
 -- is reported and not written, and the return code is 1. ooRexx 5.2
-on Windows passes file names to Windows in the ANSI code page, not
-UTF-8, so `xmiread.rex` there reports every name outside ASCII (for
-example `§PARSER` under `CP=273`); `xmiread.py` writes them.
+on Windows passes file names to Windows in the Windows active code
+page (an 8-bit code page; Windows-1252 here), not UTF-8, so
+`xmiread.rex` there converts each name to that code page and back; a
+name that does not come back unchanged (Hebrew under Windows-1252, for
+example) is reported and not written. `xmiread.py` writes any name.
 
 Code pages. XMIT files come from installations all over the world, in
 whatever EBCDIC code page the sender used, and a wrong choice gives

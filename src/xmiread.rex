@@ -658,11 +658,6 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if windows then badch = '<>:"/\|?*'
   else badch = '/'
   if name == '' then return 'the name is blank'
-  -- ooRexx on Windows hands file names to Windows in the ANSI code page,
-  -- not UTF-8, so a name outside ASCII would be written garbled (ÅA.txt
-  -- as Ã…A.txt).  Until that is settled, such a member is not written.
-  if windows & name~verify(xrange('00'x, '7F'x)) > 0 then
-    return 'ooRexx on Windows cannot write a file name outside ASCII; use xmiread.py'
   do i = 1 to name~length
     ch = name~subchar(i)
     if name~substr(i, 3) == 'EFBFBD'x then
@@ -756,8 +751,16 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
       failed = failed + 1
       iterate
     end
+    fsname = name
+    if windows then fsname = acpName(name)
+    if fsname == .nil then do
+      .stderr~lineout('xmiread: member' name "(X'"main['EBCDIC']~c2x"') not written:",
+                      'the Windows active code page has no character for part of the name')
+      failed = failed + 1
+      iterate
+    end
     taken[fold(name, windows)] = 'member' name
-    fn = outdir || sep || name
+    fn = outdir || sep || fsname
     if isU then call writeBin fn'.bin', m[2]
     else do
       rm = .array~new
@@ -809,6 +812,21 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   say outdir': RECFM='recfmStr(r1['RECFM']) 'LRECL='r1['LRECL'],
       ents~items 'entries,' written 'written, matched by' method
   return failed
+
+::routine acpName             -- Windows: the name (UTF-8) in the active code
+  use arg name                -- page, or .nil if that code page cannot hold it
+  -- ooRexx on Windows hands file names to Windows in the active code page
+  -- (8-bit; Windows-1252 here), not UTF-8: UTF-8 bytes would be written
+  -- garbled (ÅA.txt as Ã…A.txt).  So the name is converted to the active
+  -- code page and back; unless it comes back unchanged (a character the
+  -- code page lacks becomes ?, and Windows may substitute a "best fit",
+  -- e.g. A for Ā), the member is not written.
+  if SysToUnicode(name, 'UTF8', , 'w.') \= 0 then return .nil
+  if SysFromUnicode(w.!TEXT, 'ACP', , , 'a.') \= 0 then return .nil
+  if SysToUnicode(a.!TEXT, 'ACP', , 'b.') \= 0 then return .nil
+  if SysFromUnicode(b.!TEXT, 'UTF8', , , 'u.') \= 0 then return .nil
+  if u.!TEXT \== name then return .nil
+  return a.!TEXT
 
 ::routine fold                -- a name as Windows compares file names:
   use arg name, windows       -- ASCII letters upper-cased; elsewhere as is
