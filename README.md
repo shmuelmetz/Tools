@@ -80,6 +80,101 @@ make export     # copy them to the web site (PERSONAL_WEB)
 Design notes: `docs/prefix-macro-framework.md` and
 `docs/prefix-macro-human-factors.md`.
 
+### xmiread (ooRexx and Python)
+
+Extract a TSO XMIT (NETDATA) file to a directory: a PDS unloaded by
+IEBCOPY (RECFM F, FB, FBA, FBM, V, VB, VBA, VBM at any LRECL; U members
+copied raw; VS and VBS not handled) or a sequential data set. Members
+are matched to directory entries by TTR. `$DIRLIST.txt` lists every
+member with its SPF statistics, aliases, and IEBUPDTX SSI and TIMES
+data. Written by Claude (Opus 5.5). The record layouts, with links to
+the IBM manuals, are in the comments at the top of each version.
+
+```
+rexx src/xmiread.rex file.xmi outdir [CP=nnn|file] [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+python src/xmiread.py file.xmi outdir [CP=nnn|file] [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+```
+
+- `CP=`: the EBCDIC code page, as a CCSID or a table file (default 037).
+- `SEQ=`: `NO` (default) writes records as they are. `YES` takes the
+  sequence numbers as TSO EDIT defines them (the last 8 columns of an F
+  record, the first 8 after the RDW of a V record) out of each record
+  and shows them on the left of the line, followed by a blank. `ISPF`
+  does the same as ISPF defines them: the 6-digit line number, with the
+  2-digit change level discarded. A member is treated as numbered only
+  if every record has 8 digits there; V records with A or M control are
+  not split.
+- `BIN=YES`: write members as raw records instead of text; `SEQ=` does
+  not apply.
+
+Member names become file names unchanged, decoded with `CP=`: no
+character is replaced or dropped. A member whose name cannot be a file
+name as it is -- a Windows device name such as `CON`, a character the
+file system refuses, a byte the code page does not define, or a name
+whose file would be the same as another member's or as `$DIRLIST.txt`
+-- is reported and not written, and the return code is 1. ooRexx 5.2
+on Windows passes file names to Windows in the ANSI code page, not
+UTF-8, so `xmiread.rex` there reports every name outside ASCII (for
+example `§PARSER` under `CP=273`); `xmiread.py` writes them.
+
+Code pages. XMIT files come from installations all over the world, in
+whatever EBCDIC code page the sender used, and a wrong choice gives
+quietly wrong characters rather than an error. Tables are supplied, in
+`src/xmiread-codepages/`, for IBM's national single-byte EBCDIC code
+pages and 1047; the countries are as given in IBM's CCSID table ("CCSID
+values defined on IBM i",
+https://www.ibm.com/docs/en/i/7.5?topic=information-ccsid-values-defined-i).
+Which ones are common enough to supply was decided by Claude (Opus 5.5),
+not taken from IBM:
+
+- the national Latin-1 code pages: **037** (US, Canada, Netherlands,
+  Portugal, Brazil, Australia, New Zealand), **273** (Austria, Germany),
+  **277** (Denmark, Norway), **278** (Finland, Sweden), **280** (Italy),
+  **284** (Spain, Latin America), **285** (United Kingdom), **297**
+  (France), **500** (International Latin-1) and **871** (Iceland);
+- **1140**-**1149**, the same ten in that order with the euro sign
+  (IBM labels them ECECP);
+- **424** (Hebrew), **870** (Latin-2), **875** (Greek), **1025**
+  (Cyrillic) and **1026** (Turkey Latin 5);
+- **1047** (Latin-1/Open Systems), the code page of z/OS UNIX. It differs
+  from 037 in exactly six positions -- X'5F', X'AD', X'B0', X'BA',
+  X'BB', X'BD' -- which hold `[`, `]`, `^`, `¬`, `Ý` and `¨`.
+
+The default, 037, is a fallback, not a detection: choose the sender's
+code page with `CP=`. Double-byte (mixed) code pages such as 930 and 939
+need shift-out/shift-in handling and are not supported.
+
+Every table is generated from one source, ICU's mapping file for the
+CCSID (https://github.com/unicode-org/icu-data/tree/main/charset/data/ucm),
+by `src/xmiread-codepages/mkcp.rex`, which downloads any file it lacks:
+
+```
+rexx src/xmiread-codepages/mkcp.rex ucm-dir
+```
+
+To add a code page, add its CCSID, ICU file name and description to the
+list at the end of `mkcp.rex` and run it again. A table can also be
+dropped in by hand as `cpNNN.txt` in the unicode.org vendor-mapping
+format (`0xNN 0xUUUU`) or `cpNNN.ucm` in ICU's format; `CP=` may name a
+table file directly. Both versions read the same tables.
+
+Keeping the versions parallel. `xmiread.rex` and `xmiread.py` must
+produce identical output: change both together, then run both on the
+same inputs and compare the directories, for example
+
+```
+python src/xmiread-test/mktest.py tx
+rexx src/xmiread.rex tx/VB255.XMI rx SEQ=YES
+python src/xmiread.py tx/VB255.XMI py SEQ=YES
+diff -r rx py
+```
+
+`mktest.py` writes small VB (LRECL 255), VBA (245) and FBA (241) test
+libraries; also compare on real XMIT files (CBT Tape Files 860, 861,
+862 and 957 were used, with each `SEQ=` value, several code pages
+(including 273, whose `§` in member names tests column alignment) and
+`BIN=YES`).
+
 ## Techniques
 
 Papers on programming techniques, in TeX (build with `xelatex`, twice).
