@@ -83,6 +83,16 @@ make export     # copy them to the web site (PERSONAL_WEB)
 Design notes: `docs/prefix-macro-framework.md` and
 `docs/prefix-macro-human-factors.md`.
 
+### CaseMacros (REXX macros for THE, XEDIT and ISPF EDIT)
+
+Commands that change the case of identifiers, and nothing more: `CML`
+camel case (`my_Var_Name`), `SNK` snake case (all lower), `SNT`
+sentence case (`My_var_name`). From the command line with a target
+(THE and XEDIT, within the zone; in THE, `CML BLOCK` changes the
+highlighted text) or with labels and columns (ISPF, e.g.
+`CML .F .L 10 40`), and as prefix or line commands (`CML5`,
+`CMLL` ... `CMLL`). See `CaseMacros/README.md`.
+
 ### TSO-ISPF (TSO/E REXX and ISPF, z/OS)
 
 Templates for ISPF dialog artifacts (panels, messages, skeletons,

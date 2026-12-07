@@ -1,0 +1,85 @@
+# CaseMacros
+
+Editor commands that change the case of identifiers, for THE, XEDIT
+and ISPF EDIT. Written by Claude (Opus 5.5), 6 Dec 2026, for
+Seymour J. Metz (Shmuel). They change case only: no character is
+added, removed or moved.
+
+| Command | Case | `my_var_name` | `MY_VAR` | `myVarName` |
+|---------|------|---------------|----------|-------------|
+| `CML` | camel case: first word lower, later words capitalized | `my_Var_Name` | `my_Var` | `myVarName` |
+| `SNK` | snake case: all lower | `my_var_name` | `my_var` | `myvarname` |
+| `SNT` | sentence case: first word of a sentence capitalized | `My_var_name` | `My_var` | `Myvarname` |
+
+They are not part of PrefixMacros (structured input) and follow the
+conventions of each host editor.
+
+## Rules
+
+An identifier is a run of letters, digits and underscores that does not
+start with a digit. A new word starts after an underscore, at a capital
+that follows a lower case letter or digit (`myVar`), and at the last
+capital of a run of capitals followed by a lower case letter
+(`XMLHttp` = `XML Http`). A sentence starts at the start of the text
+being changed and after `.`, `!` or `?` followed by a blank or ending
+the line.
+
+As with each editor's CHANGE command, only identifiers that lie
+entirely within the columns are changed.
+
+## THE and XEDIT (`src/`, copied to `build/`)
+
+- Command line, like `UPPERCAS`: `CML [target]` changes the lines from
+  the current line up to but not including the target line (default
+  `1`, the current line), within the zone. `CML ALL` changes the whole file.
+- THE only: `CML BLOCK` changes the marked block, however it was
+  marked (`MARK`, or highlighting with the mouse or keyboard in the CUA
+  interface): the zone of each line of a line block, the columns of a
+  box block, and exactly the marked text of a stream, word or CUA
+  block. A key can be defined for it, e.g. `DEFINE F5 CML BLOCK`.
+- Prefix area: `CML`, `CML5`, and `CMLL` on the first and last lines of
+  a block (as with THE's `lcc` and `ucc`). The profile needs
+  `SET PREFIX SYNONYM CML CML` and `SET PREFIX SYNONYM CMLL CML`, and
+  the same for `SNK`/`SNKK` and `SNT`/`SNTT`.
+
+The same Rexx file serves both editors; `make build` copies
+`src/<name>.rex` to `build/the/<name>.the` and
+`build/xedit/<NAME>.XEDIT`, and `make check` fails if they differ.
+`CML`, `SNK` and `SNT` are front ends; the work is in `CASECNV`.
+
+## ISPF EDIT (`ispf/`)
+
+TSO/E REXX edit macros: upload `CASECNV`, `CML`, `SNK` and `SNT` to a
+SYSEXEC or SYSPROC library (lines stay within column 72).
+
+- Command line, as with CHANGE: `CML [.A .B] [startcol [endcol]]`,
+  e.g. `CML .F .L 10 40`; labels and columns in either order.
+  - Lines: from label `.A` to label `.B`; with no labels, the current
+    line (the cursor line, or the first data line on the screen when
+    the cursor is on the command line).
+  - Columns override the BOUNDS: with both, the identifiers entirely
+    within them; with `startcol` alone, only an identifier that starts
+    in that column; with none, the identifiers within the BOUNDS.
+- Line command: `CML`, `CML5`, `CMLL` ... `CMLL`, from an edit line
+  command table (ISPF option 3.16, "Table is an EDIT line command
+  table"), with one row per command: User Command `CML`, Macro `CML`,
+  Program Macro `N`, Block Format `Y`, Multi line `Y`, Dest Used `N`;
+  likewise `SNK` and `SNT`. Name the table in the Line Command Table
+  field of the Edit or View entry panel.
+
+Source: *z/OS 3.2 ISPF Edit and Edit Macros*, SC19-3621-70, "Working
+with an edit line command table" and "Using the PROCESS command with
+edit line macros".
+
+## Testing
+
+THE: tested in CRXTHE 0.9.1 with Regina, in batch mode (command-line
+targets, prefix forms called as THE calls them) and with a startup
+profile for MARK (stream, box and line blocks). The commands were not
+typed interactively, and highlighting with the mouse was not tried.
+XEDIT has not been run under z/VM, and the ISPF macros have not been
+run on z/OS; the ISPF conversion routine was run under ooRexx. In a few
+batch runs, CRXTHE capitalized the first character of line 1 when a
+line was replaced, also with no macro involved (a plain `REPLACE` in a
+profile, 1 run in 3); it is a CRXTHE problem, not one in these
+macros.
