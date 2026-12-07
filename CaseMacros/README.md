@@ -1,9 +1,9 @@
 # CaseMacros
 
-Editor commands that change the case of identifiers, for THE, XEDIT
-and ISPF EDIT. Written by Claude (Opus 5.5), 6 Dec 2026, for
-Seymour J. Metz (Shmuel). They change case only: no character is
-added, removed or moved.
+Editor commands that change the case of identifiers, and separate
+commands that change their format, for THE, XEDIT and ISPF EDIT. Written by Claude (Opus 5.5), 6 Dec 2026, for
+Seymour J. Metz (Shmuel). `CML`, `SNK` and `SNT` change case only:
+no character is added, removed or moved.
 
 | Command | Case | `my_var_name` | `MY_VAR` | `myVarName` |
 |---------|------|---------------|----------|-------------|
@@ -71,6 +71,35 @@ Source: *z/OS 3.2 ISPF Edit and Edit Macros*, SC19-3621-70, "Working
 with an edit line command table" and "Using the PROCESS command with
 edit line macros".
 
+## Format commands: CAMEL and SNAKE
+
+These change the format of identifiers, so they add or remove
+underscores and a line can grow or shrink:
+
+| Command | Format | `my_var_name` | `MY_VAR` | `myVarName` |
+|---------|--------|---------------|----------|-------------|
+| `CAMEL` | camelCase: words joined, first lower, the rest capitalized | `myVarName` | `myVar` | `myVarName` |
+| `SNAKE` | snake_case: words in lower case, joined by underscores | `my_var_name` | `my_var` | `my_var_name` |
+
+Words are found as for the case commands; leading and trailing
+underscores are kept. They are command-line commands only, with the
+same operands as `CML` (no prefix or line command forms); the work is
+in `IDFMT` (`src/idfmt.rex`, `ispf/IDFMT.rexx`).
+
+When a name grows or shrinks, they do what each editor's CHANGE does:
+
+- THE and XEDIT: the rest of the line moves. A line that would pass
+  the truncation column is left unchanged, with a message (return
+  code 4).
+- ISPF: a shorter name moves the data to its right left only up to the
+  next blank or the right bound; a longer name takes room from blanks
+  to its right before the right bound, leaving one blank between
+  words. A name that does not fit is not changed, and the macro ends
+  with "Change error" (return code 4). The rule of one blank between
+  words is a reading of the manual, not yet checked on live ISPF.
+
+Upload `IDFMT`, `CAMEL` and `SNAKE` with the others for ISPF.
+
 ## Testing
 
 THE: tested in CRXTHE 0.9.1 with Regina, in batch mode (command-line
@@ -78,7 +107,8 @@ targets, prefix forms called as THE calls them) and with a startup
 profile for MARK (stream, box and line blocks). The commands were not
 typed interactively, and highlighting with the mouse was not tried.
 XEDIT has not been run under z/VM, and the ISPF macros have not been
-run on z/OS; the ISPF conversion routine was run under ooRexx. In a few
+run on z/OS; the ISPF conversion routines (CASECNV, and IDFMT with
+its CHANGE-style shifting) were run under ooRexx. In a few
 batch runs, CRXTHE capitalized the first character of line 1 when a
 line was replaced, also with no macro involved (a plain `REPLACE` in a
 profile, 1 run in 3); it is a CRXTHE problem, not one in these
