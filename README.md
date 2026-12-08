@@ -219,7 +219,14 @@ libraries; also compare on real XMIT files (CBT Tape Files 860, 861,
 `BIN=YES`). AWS input was compared on nine tapes from 1977-1983: SL
 tapes of IEBCOPY unloads and listings, FDR dumps and one NL tape.
 
-### fdrread (Python)
+An empty member (one with no records, only an end-of-file block) is
+kept: the end-of-file block that follows the directory is skipped only
+when its TTR is not in the directory.
+
+`xmiread.rex` can also be loaded with `::requires`; its routines are
+public, and `xmiwrite.rex` and `fdrread.rex` use them.
+
+### fdrread (ooRexx and Python)
 
 Rebuild a disk volume from an FDR full-volume dump on an AWS tape and
 extract its data sets, with a map of the volume. Data in WYLBUR edit
@@ -231,34 +238,54 @@ his `WDCOM` routine in `@SERVICE`, both in CBT Tape File 860. In
 memoriam: https://edp.org/GerhardPostpischil/
 
 ```
+rexx src/fdrread.rex tape.aws outdir
 python src/fdrread.py tape.aws outdir
 ```
 
-Tested on four FDR dumps from 1978-1980; every track was rebuilt with no
-bytes left over.
+A tape with no track images is reported as not an FDR dump. On Windows,
+`fdrread.rex` converts data set and member names to the active code
+page, as `xmiread.rex` does; a name the code page cannot hold is
+reported and not written.
 
-### xmiwrite (Python)
+Tested on four FDR dumps from 1978-1980; every track was rebuilt with no
+bytes left over. The two versions give identical output trees on all
+four (2958, 1211, 768 and 156 files).
+
+### xmiwrite (ooRexx and Python)
 
 Write a TSO XMIT file of a PDS, as CBT Tape files are distributed: the
 reverse of xmiread. The source is either a directory of members as
 xmiread writes them (`member.txt` text, `member.bin` raw records) or a
 file of an AWS tape that holds an IEBCOPY unload, which is wrapped
 unchanged. Members from a directory get ISPF statistics (today's date,
-the line count, `ID=`). Written by Claude (Opus 5.5); the layouts are in
-the comments at the top, with xmiread's.
+the line count, `ID=`), or none with `STATS=NO`. With `ADD=dir`, the
+members of a directory are added to the tape's unload, which is then
+rebuilt; each original member keeps its records and its directory user
+data (ISPF statistics, IEBUPDTX SSI and TIMES), and empty members are
+kept. Written by Claude (Opus 5.5); the layouts are in the comments at
+the top, with xmiread's.
 
 ```
-python src/xmiwrite.py dir out.xmi [DSN=name] [ID=userid] [CP=nnn|file]
-                       [LRECL=80] [BLKSIZE=3120] [RECFM=F|FB]
-python src/xmiwrite.py tape.aws out.xmi FILE=n [DSN=name]
+rexx src/xmiwrite.rex dir out.xmi [DSN=name] [ID=userid] [CP=nnn|file]
+                      [LRECL=80] [BLKSIZE=3120] [RECFM=F|FB] [STATS=YES|NO]
+rexx src/xmiwrite.rex tape.aws out.xmi FILE=n [ADD=dir] [STATS=YES|NO]
+                      [DSN=name]
 ```
+
+`python src/xmiwrite.py` takes the same arguments. The two versions
+write the same bytes apart from time stamps (INMFTIME and today's ISPF
+statistics); this was checked on directory input, `STATS=NO`, a tape
+file wrapped and with `ADD=` (an empty `ADD=` directory included), and
+on edge cases (CR, LF and NEL in lines, non-ASCII and over-long names,
+a member as both `.txt` and `.bin`, an empty member) and error messages.
 
 Tested by reading its output back with xmiread: the 44 FB 80 libraries
 on three tapes from 1977-1983, and 54 of the 60 from two FDR dumps,
 come back member for member. The other 6 have members holding CR or
 LF bytes (object decks, mostly), which a text line cannot carry; such
-members need `.bin` input, which was tested by a BIN=YES round trip. A tape file wrapped with `FILE=` extracts identically to
-the tape itself. Not yet tested with TSO RECEIVE.
+members need `.bin` input, which was tested by a BIN=YES round trip. A
+tape file wrapped with `FILE=` extracts identically to the tape itself.
+Not yet tested with TSO RECEIVE.
 
 ## Techniques
 
