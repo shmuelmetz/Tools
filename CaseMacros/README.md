@@ -45,6 +45,8 @@ entirely within the columns are changed.
 The same Rexx file serves both editors; `make build` copies
 `src/<name>.rex` to `build/the/<name>.the` and
 `build/xedit/<NAME>.XEDIT`, and `make check` fails if they differ.
+`make release` zips the THE, XEDIT and ISPF macros with this README
+into `out/CaseMacros-<version>.zip`.
 `CML`, `SNK` and `SNT` are front ends; the work is in `CASECNV`.
 
 ## ISPF EDIT (`ispf/`)
