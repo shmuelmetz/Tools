@@ -111,6 +111,10 @@ variables and a library of invocations with their variable values
 (kept with table services), submitting an invocation through file
 tailoring.
 
+The next three tools (xmiread, fdrread, xmiwrite) are also packaged on
+their own, with `src/TAPETOOLS.md` as the package's README.md; it
+copies their sections, so keep it in step when they change.
+
 ### xmiread (ooRexx and Python)
 
 Extract a TSO XMIT (NETDATA) file to a directory: a PDS unloaded by
