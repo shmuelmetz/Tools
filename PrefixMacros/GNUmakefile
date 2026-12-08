@@ -7,7 +7,8 @@
 #   check     regenerate and fail if build/ differs from what the sources give
 #   docs      build the documentation (Documentation/): Prefix.Macros.pdf and
 #             .odt, pfx.slides.pdf and .odp (not committed; go in the release)
-#   release   zip the macros, the setup files and the documentation into
+#   release   zip the macros, the setup files, the documentation, README.md
+#             and the license into
 #             out/PrefixMacros-<version>.zip, for a GitHub release
 #   export    copy the published files into the web site's sample-code
 #             section: $(PERSONAL_WEB)/source and $(PERSONAL_WEB)/Documentation
@@ -121,7 +122,7 @@ VERSION := $(patsubst PrefixMacros-%,%,$(shell git describe --tags --match 'Pref
 
 release: check docs
 	$(RM) out/PrefixMacros-$(VERSION).zip
-	zip -j -q out/PrefixMacros-$(VERSION).zip $(BUILD) $(SETUP) $(DOCS) pfx-credits.txt
+	zip -j -q out/PrefixMacros-$(VERSION).zip $(BUILD) $(SETUP) $(DOCS) pfx-credits.txt README.md ../LICENSE
 	@echo "wrote out/PrefixMacros-$(VERSION).zip; attach it to the GitHub release PrefixMacros-$(VERSION)"
 
 export: check
