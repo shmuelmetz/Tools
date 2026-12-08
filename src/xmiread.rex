@@ -6,8 +6,15 @@ output; change both together (see "Keeping the versions parallel" in
 tools/README.md).  Needs ooRexx 5.0 or later (.File, .MutableBuffer,
 .DateTime, [] on stems and collections); not for OREXX or TSO/E REXX.
 
-usage: rexx xmiread.rex file.xmi outdir [CP=nnn|file]
-                                        [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+usage: rexx xmiread.rex file outdir [CP=nnn|file]
+                                    [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+
+  file  a TSO XMIT file, or an AWS virtual tape (the Hercules format; see
+        layout 9).  A tape's files go to outdir/file1, file2, ... in tape
+        order, and its labels are listed in outdir/$TAPE.txt.  A tape file
+        that is an IEBCOPY unload is extracted as a PDS; any other is
+        written as SEQ.txt (SEQ.bin with BIN=YES).  A file with no labels
+        (an NL tape) is read as RECFM=U, one block per record.
 
   CP=   EBCDIC code page: a CCSID whose table (cpNNN.txt or cpNNN.ucm)
         is in the xmiread-codepages directory next to this program, or a
@@ -39,7 +46,10 @@ Output
                 statistics, IEBUPDTX SSI and TIMES data, other user data in
                 hex, and aliases with their main member.
   SEQ.txt       the records of a sequential (INMCOPY) data set.
-Not handled: spanned records (VS, VBS).
+  $TAPE.txt     for a tape: its VOL1 label and each file's HDR1 and HDR2
+                labels.
+Not handled: spanned records (VS, VBS) inside an XMIT file or a member.
+Spanned records on a tape (an IEBCOPY unload is RECFM=VS) are joined.
 
 =====================================================================
 Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
@@ -142,6 +152,36 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
    Information" and the TIMES option:
      4 bytes: SSI.  8 bytes: SSI, then TIMES as packed YYDDDHH+.
    The 8-byte order (SSI first) is inferred from the data.
+
+9. AWS virtual tape (Hercules) -- Hercules documentation, "AWSTAPE
+   format": https://sdl-hercules-390.github.io/html/hercload.html
+   and the xmi library's notes, https://xmi.readthedocs.io/
+   Each block, or each piece of a block, has a 6-byte header, little-
+   endian unlike everything else here:
+     +0  length of this piece (2)  +2 length of the previous piece (2)
+     +4  flags: X'80' first piece of a block, X'40' tape mark,
+         X'20' last piece of a block
+     +5  flags (unused)
+   then the piece's data.
+
+10. IBM standard tape labels -- z/OS DFSMS Using Magnetic Tapes,
+   "Standard data set label 1 (HDR1/EOV1/EOF1)" and "label 2
+   (HDR2/EOV2/EOF2)":
+   https://www.ibm.com/docs/en/zos/2.5.0?topic=labels-standard-data-set-label-1-hdr1eov1eof1
+   https://www.ibm.com/docs/en/zos/2.5.0?topic=labels-standard-data-set-label-2-hdr2eov2eof2
+   80-byte EBCDIC records in tape files of their own: VOL1 (+4 volume
+   serial (6), +41 owner (10)); before each data file HDR1 and HDR2,
+   after it EOF1 and EOF2.
+   HDR1: +4 data set identifier, the last 17 characters of the name (17)
+     +21 volume serial (6)  +27 volume sequence (4)  +31 file sequence (4)
+     +41 creation date cYYDDD (6; c blank = 19xx, 0 = 20xx, 1 = 21xx)
+     +54 block count (6)  +60 system code (13)
+   HDR2: +4 RECFM F, V or U  +5 block length (5)  +10 record length (5)
+     +17 job name (8), '/', step name (8)  +36 control character A, M or
+     blank  +38 B blocked, S spanned, R both, or blank
+   A V block starts with a 4-byte BDW; each record or segment with a
+   4-byte SDW: +0 length, counting the SDW (2), +2 segment code in the
+   low two bits: 0 whole record, 1 first, 2 last, 3 middle segment.
 =====================================================================
 */
   args = splitArgs(arg(1))
@@ -159,14 +199,18 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   if pos~items \= 2 | wordpos(opts['SEQ'], 'NO YES ISPF') = 0 |,
      wordpos(opts['BIN'], 'YES NO') = 0 then do
-    .stderr~lineout('usage: rexx xmiread.rex file.xmi outdir [CP=nnn|file]')
-    .stderr~lineout('                                        [SEQ=NO|YES|ISPF] [BIN=NO|YES]')
+    .stderr~lineout('usage: rexx xmiread.rex file outdir [CP=nnn|file]')
+    .stderr~lineout('                                    [SEQ=NO|YES|ISPF] [BIN=NO|YES]')
     exit 1
   end
   cp = loadCodepage(opts['CP'])            -- .nil: no table (message given)
   if cp == .nil then exit 1
   data = readFile(pos[1])                  -- .nil: cannot open (message given)
   if data == .nil then exit 1
+  if isAws(data) then do
+    if doTape(data, pos[2], cp, opts['BIN'] == 'YES', opts['SEQ']) > 0 then exit 1
+    exit 0
+  end
   fl = files(data, cp)
   failed = 0
   do n = 1 to fl~items
@@ -176,10 +220,199 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
     if recs~items = 0 then iterate
     if copyr1(recs[1]) \== .nil then
       failed = failed + doPds(recs, od, cp, opts['BIN'] == 'YES', opts['SEQ'])
-    else call doSeq fl[n]['ATTRS'], recs, od, cp, opts['BIN'] == 'YES', opts['SEQ']
+    else call doSeq seqR1(fl[n]['ATTRS']), recs, od, cp, opts['BIN'] == 'YES', opts['SEQ']
   end
   if failed > 0 then exit 1
   exit 0
+
+/* ------------------------------------------------------------ AWS tapes */
+
+::routine isAws               -- does b start as an AWS tape does (layout
+  use arg b                   -- 9)?  In an XMIT file bytes 3-4 are EBCDIC
+  if b~length < 6 then return .false        -- 'IN' of INMR01, never a zero
+  ln = b~substr(1, 2)~reverse~c2d           -- previous length
+  prev = b~substr(3, 2)~reverse~c2d
+  fl = b~subchar(5)~c2d
+  if prev \= 0 then return .false
+  if bit(fl, 64) then return .true
+  return bit(fl, 128) & ln > 0
+
+::routine awsGroups           -- the tape's blocks, grouped between tape
+  use arg b                   -- marks (layout 9): an array of arrays
+  groups = .array~new
+  g = .array~new
+  cur = .mutableBuffer~new
+  i = 1
+  do while i + 5 <= b~length
+    ln = b~substr(i, 2)~reverse~c2d         -- little-endian
+    fl = b~subchar(i + 4)~c2d
+    i = i + 6
+    if bit(fl, 64) then do                  -- tape mark
+      groups~append(g)
+      g = .array~new
+      iterate
+    end
+    if bit(fl, 128) then cur = .mutableBuffer~new
+    cur~append(sub(b, i, ln))
+    i = i + ln
+    if bit(fl, 32) then g~append(cur~string)
+  end
+  if g~items > 0 then groups~append(g)
+  return groups
+
+::routine tapeFiles           -- a tape's labels (strings, in tape order)
+  use arg b, cp               -- and data files: directories HDR1 and HDR2
+  ids = .set~of('VOL', 'HDR', 'EOF', 'EOV', 'UVL', 'UHL', 'UTL')
+  labels = .array~new         -- (.nil if none) and BLOCKS (layout 10)
+  out = .array~new
+  hdr1 = .nil
+  hdr2 = .nil
+  do g over awsGroups(b)
+    if g~items = 0 then iterate             -- two tape marks: end of the tape
+    isLabel = .true
+    do x over g
+      if x~length \= 80 then isLabel = .false
+      else if \ids~hasIndex(decode(x~left(3), cp)) then isLabel = .false
+      if \isLabel then leave
+    end
+    if isLabel then do
+      do x over g
+        t = decode(x, cp)
+        labels~append(t)
+        if t~left(4) == 'HDR1' then hdr1 = t
+        else if t~left(4) == 'HDR2' then hdr2 = t
+      end
+      iterate
+    end
+    f = .directory~new
+    f['HDR1'] = hdr1
+    f['HDR2'] = hdr2
+    f['BLOCKS'] = g
+    out~append(f)
+    hdr1 = .nil
+    hdr2 = .nil
+  end
+  return .array~of(labels, out)
+
+::routine labelR1             -- RECFM, LRECL and block size from an HDR2
+  use arg hdr2                -- label (layout 10); no label (NL): RECFM=U
+  r1 = .directory~new
+  r1['RECFM'] = 192
+  r1['LRECL'] = 0
+  r1['BLKSIZE'] = 0
+  if hdr2 == .nil then return r1
+  c = hdr2~subchar(5)
+  if c == 'F' then bits = 128
+  else if c == 'V' then bits = 64
+  else bits = 192
+  c = hdr2~subchar(39)
+  if c == 'B' then bits = bits + 16
+  else if c == 'S' then bits = bits + 8
+  else if c == 'R' then bits = bits + 24
+  c = hdr2~subchar(37)
+  if c == 'A' then bits = bits + 4
+  else if c == 'M' then bits = bits + 2
+  r1['RECFM'] = bits
+  f = hdr2~substr(11, 5)
+  if f~verify('0123456789') = 0 then r1['LRECL'] = f + 0
+  f = hdr2~substr(6, 5)
+  if f~verify('0123456789') = 0 then r1['BLKSIZE'] = f + 0
+  return r1
+
+::routine tapeRecords         -- deblock a tape file; V segments are joined
+  use arg blocks, r1          -- into whole records
+  out = .array~new
+  if r1['RECFM']~d2c(1)~bitAnd('C0'x) \== '40'x then do
+    do blk over blocks
+      do r over records(blk, r1)
+        out~append(r)
+      end
+    end
+    return out
+  end
+  part = .nil
+  do blk over blocks
+    p = 5                                   -- skip the BDW
+    do while p + 3 <= blk~length
+      ln = hw(blk, p)
+      if ln < 4 then leave
+      code = blk~subchar(p + 2)~c2d // 4
+      seg = sub(blk, p + 4, ln - 4)
+      p = p + ln
+      if code = 0 then out~append(seg)      -- a whole record
+      else if code = 1 then part = .mutableBuffer~new(seg)   -- first segment
+      else if part \== .nil then do        -- middle or last
+        part~append(seg)
+        if code = 2 then do
+          out~append(part~string)
+          part = .nil
+        end
+      end
+    end
+  end
+  return out
+
+::routine cdate               -- a label date cYYDDD -> 'yyyy-mm-dd';
+  use arg f                   -- anything else as it is
+  c = f~left(1)
+  yy = f~substr(2, 2)
+  ddd = f~substr(4, 3)
+  if ' 012'~pos(c) = 0 | (yy || ddd)~verify('0123456789') > 0 then return f~strip
+  if ddd < 1 | ddd > 366 then return f~strip
+  if c == ' ' then year = 1900 + yy
+  else year = 1900 + 100 * (c + 1) + yy
+  return isoDate(year, ddd)
+
+::routine doTape
+  use arg data, outdir, cp, binary, seq
+  tf = tapeFiles(data, cp)
+  labels = tf[1]
+  tfiles = tf[2]
+  sep = .File~separator
+  .File~new(outdir)~makeDirs
+  fn = outdir || sep || '$TAPE.txt'
+  call SysFileDelete fn
+  f = .stream~new(fn)
+  f~open('write replace')
+  vol = .nil
+  do t over labels
+    if t~left(4) == 'VOL1' then do
+      vol = t
+      leave
+    end
+  end
+  if vol \== .nil then
+    f~lineout('VOL1 volume='vol~substr(5, 6)~strip('T') 'owner='vol~substr(42, 10)~strip('T'))
+  else f~lineout('no labels (NL)')
+  do n = 1 to tfiles~items
+    h1 = tfiles[n]['HDR1']
+    h2 = tfiles[n]['HDR2']
+    ln = 'file'n':'
+    if h1 \== .nil then do
+      fs = h1~substr(32, 4)
+      if fs~verify('0123456789') = 0 then fs = fs + 0
+      ln = ln h1~substr(5, 17)~strip 'file sequence' fs,
+           'created' cdate(h1~substr(42, 6)) 'system' h1~substr(61, 13)~strip
+    end
+    if h2 \== .nil then do
+      r1 = labelR1(h2)
+      ln = ln 'RECFM='recfmStr(r1['RECFM']) 'LRECL='r1['LRECL'],
+           'BLKSIZE='r1['BLKSIZE'] 'job/step' h2~substr(18, 17)~strip
+    end
+    f~lineout(ln 'blocks' tfiles[n]['BLOCKS']~items)
+  end
+  f~close
+  failed = 0
+  do n = 1 to tfiles~items
+    od = outdir || sep || 'file' || n
+    r1 = labelR1(tfiles[n]['HDR2'])
+    recs = tapeRecords(tfiles[n]['BLOCKS'], r1)
+    if recs~items = 0 then iterate
+    if copyr1(recs[1]) \== .nil then
+      failed = failed + doPds(recs, od, cp, binary, seq)
+    else call doSeq r1, recs, od, cp, binary, seq
+  end
+  return failed
 
 /* ------------------------------------------------------------ helpers */
 
@@ -847,9 +1080,8 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ sequential */
 
-::routine doSeq
-  use arg attrs, recs, outdir, cp, binary, seq
-  .File~new(outdir)~makeDirs
+::routine seqR1               -- RECFM and LRECL of a sequential XMIT
+  use arg attrs               -- file, from its text units
   r1 = .directory~new
   r1['RECFM'] = 128
   if attrs~hasIndex(73) then do                        -- X'0049' INMRECFM
@@ -858,6 +1090,11 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   r1['LRECL'] = 0
   if attrs~hasIndex(66) then r1['LRECL'] = attrs[66][1]~c2d   -- X'0042'
+  return r1
+
+::routine doSeq
+  use arg r1, recs, outdir, cp, binary, seq
+  .File~new(outdir)~makeDirs
   if binary then call writeBin outdir || .File~separator || 'SEQ.bin', recs
   else call writeText outdir || .File~separator || 'SEQ.txt', recs, r1, cp, seq
   say outdir': sequential,' recs~items 'records'

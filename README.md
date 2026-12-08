@@ -121,9 +121,19 @@ member with its SPF statistics, aliases, and IEBUPDTX SSI and TIMES
 data. Written by Claude (Opus 5.5). The record layouts, with links to
 the IBM manuals, are in the comments at the top of each version.
 
+It also reads an AWS virtual tape (the format Hercules uses), recognized
+by its first block header. Each tape file goes to `outdir/file1`,
+`file2`, ... in tape order, and `$TAPE.txt` lists the VOL1 label and
+each file's HDR1 and HDR2 labels (name, file sequence, creation date,
+system, RECFM, LRECL, BLKSIZE, job and step). Spanned records on the
+tape are joined, so an IEBCOPY unload (RECFM=VS) is extracted as a PDS,
+as from an XMIT file; any other file is written as `SEQ.txt`. A tape
+with no labels (NL) is read as RECFM=U, one block per record. FDR dumps
+are not decoded: they come out as `SEQ.txt` like any other file.
+
 ```
-rexx src/xmiread.rex file.xmi outdir [CP=nnn|file] [SEQ=NO|YES|ISPF] [BIN=NO|YES]
-python src/xmiread.py file.xmi outdir [CP=nnn|file] [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+rexx src/xmiread.rex file outdir [CP=nnn|file] [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+python src/xmiread.py file outdir [CP=nnn|file] [SEQ=NO|YES|ISPF] [BIN=NO|YES]
 ```
 
 - `CP=`: the EBCDIC code page, as a CCSID or a table file (default 037).
@@ -206,7 +216,8 @@ diff -r rx py
 libraries; also compare on real XMIT files (CBT Tape Files 860, 861,
 862 and 957 were used, with each `SEQ=` value, several code pages
 (including 273, whose `§` in member names tests column alignment) and
-`BIN=YES`).
+`BIN=YES`). AWS input was compared on nine tapes from 1977-1983: SL
+tapes of IEBCOPY unloads and listings, FDR dumps and one NL tape.
 
 ## Techniques
 

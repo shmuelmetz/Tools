@@ -5,8 +5,15 @@ Parallel version: xmiread.rex (ooRexx).  The two must produce identical
 output; change both together (see "Keeping the versions parallel" in
 tools/README.md).
 
-usage: python xmiread.py file.xmi outdir [CP=nnn|file]
-                                         [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+usage: python xmiread.py file outdir [CP=nnn|file]
+                                     [SEQ=NO|YES|ISPF] [BIN=NO|YES]
+
+  file  a TSO XMIT file, or an AWS virtual tape (the Hercules format; see
+        layout 9).  A tape's files go to outdir/file1, file2, ... in tape
+        order, and its labels are listed in outdir/$TAPE.txt.  A tape file
+        that is an IEBCOPY unload is extracted as a PDS; any other is
+        written as SEQ.txt (SEQ.bin with BIN=YES).  A file with no labels
+        (an NL tape) is read as RECFM=U, one block per record.
 
   CP=   EBCDIC code page: a CCSID whose table (cpNNN.txt or cpNNN.ucm)
         is in the xmiread-codepages directory next to this program, or a
@@ -38,7 +45,10 @@ Output
                 statistics, IEBUPDTX SSI and TIMES data, other user data in
                 hex, and aliases with their main member.
   SEQ.txt       the records of a sequential (INMCOPY) data set.
-Not handled: spanned records (VS, VBS).
+  $TAPE.txt     for a tape: its VOL1 label and each file's HDR1 and HDR2
+                labels.
+Not handled: spanned records (VS, VBS) inside an XMIT file or a member.
+Spanned records on a tape (an IEBCOPY unload is RECFM=VS) are joined.
 
 =====================================================================
 Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
@@ -140,6 +150,36 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
    Information" and the TIMES option:
      4 bytes: SSI.  8 bytes: SSI, then TIMES as packed YYDDDHH+.
    The 8-byte order (SSI first) is inferred from the data.
+
+9. AWS virtual tape (Hercules) -- Hercules documentation, "AWSTAPE
+   format": https://sdl-hercules-390.github.io/html/hercload.html
+   and the xmi library's notes, https://xmi.readthedocs.io/
+   Each block, or each piece of a block, has a 6-byte header, little-
+   endian unlike everything else here:
+     +0  length of this piece (2)  +2 length of the previous piece (2)
+     +4  flags: X'80' first piece of a block, X'40' tape mark,
+         X'20' last piece of a block
+     +5  flags (unused)
+   then the piece's data.
+
+10. IBM standard tape labels -- z/OS DFSMS Using Magnetic Tapes,
+   "Standard data set label 1 (HDR1/EOV1/EOF1)" and "label 2
+   (HDR2/EOV2/EOF2)":
+   https://www.ibm.com/docs/en/zos/2.5.0?topic=labels-standard-data-set-label-1-hdr1eov1eof1
+   https://www.ibm.com/docs/en/zos/2.5.0?topic=labels-standard-data-set-label-2-hdr2eov2eof2
+   80-byte EBCDIC records in tape files of their own: VOL1 (+4 volume
+   serial (6), +41 owner (10)); before each data file HDR1 and HDR2,
+   after it EOF1 and EOF2.
+   HDR1: +4 data set identifier, the last 17 characters of the name (17)
+     +21 volume serial (6)  +27 volume sequence (4)  +31 file sequence (4)
+     +41 creation date cYYDDD (6; c blank = 19xx, 0 = 20xx, 1 = 21xx)
+     +54 block count (6)  +60 system code (13)
+   HDR2: +4 RECFM F, V or U  +5 block length (5)  +10 record length (5)
+     +17 job name (8), '/', step name (8)  +36 control character A, M or
+     blank  +38 B blocked, S spanned, R both, or blank
+   A V block starts with a 4-byte BDW; each record or segment with a
+   4-byte SDW: +0 length, counting the SDW (2), +2 segment code in the
+   low two bits: 0 whole record, 1 first, 2 last, 3 middle segment.
 =====================================================================
 """
 import codecs, datetime, os, struct, sys
@@ -249,6 +289,143 @@ def files(b, cp):
 
 def tu_num(v):
     return int.from_bytes(v[0], 'big') if v else 0
+
+# ------------------------------------------------------------ AWS tapes
+def is_aws(b):
+    """True if b starts as an AWS tape does (layout 9).  In an XMIT file
+    bytes 2-3 are EBCDIC 'IN' of INMR01, never a zero previous length."""
+    if len(b) < 6:
+        return False
+    ln, prev = struct.unpack('<HH', b[:4])
+    return prev == 0 and bool(b[4] & 0x40 or (b[4] & 0x80 and ln > 0))
+
+def aws_blocks(b):
+    """Yield the tape's blocks, and None for each tape mark (layout 9)."""
+    i = 0
+    cur = b''
+    while i + 6 <= len(b):
+        ln = struct.unpack('<H', b[i:i + 2])[0]
+        fl = b[i + 4]
+        i += 6
+        if fl & 0x40:
+            yield None
+            continue
+        if fl & 0x80:
+            cur = b''
+        cur += b[i:i + ln]
+        i += ln
+        if fl & 0x20:
+            yield cur
+
+LABELS = ('VOL', 'HDR', 'EOF', 'EOV', 'UVL', 'UHL', 'UTL')
+
+def tape_files(b, cp):
+    """Split a tape into its labels (list of str, in tape order) and its
+    data files: [(HDR1 or None, HDR2 or None, [blocks])] (layout 10)."""
+    groups, g = [], []
+    for blk in aws_blocks(b):
+        if blk is None:
+            groups.append(g)
+            g = []
+        else:
+            g.append(blk)
+    if g:
+        groups.append(g)
+    labels, out = [], []
+    hdr1 = hdr2 = None
+    for g in groups:
+        if not g:                      # two tape marks: end of the tape
+            continue
+        if all(len(x) == 80 and decode(x[:3], cp) in LABELS for x in g):
+            for x in g:
+                t = decode(x, cp)
+                labels.append(t)
+                if t[:4] == 'HDR1':
+                    hdr1 = t
+                elif t[:4] == 'HDR2':
+                    hdr2 = t
+            continue
+        out.append((hdr1, hdr2, g))
+        hdr1 = hdr2 = None
+    return labels, out
+
+def label_r1(hdr2):
+    """RECFM, LRECL and block size from an HDR2 label (layout 10); with
+    no label (NL), RECFM=U."""
+    if hdr2 is None:
+        return dict(recfm=0xC0, lrecl=0, blksize=0)
+    bits = {'F': 0x80, 'V': 0x40}.get(hdr2[4], 0xC0)
+    bits |= {'B': 0x10, 'S': 0x08, 'R': 0x18}.get(hdr2[38], 0)
+    bits |= {'A': 0x04, 'M': 0x02}.get(hdr2[36], 0)
+    def num(f):
+        return int(f) if f.isdigit() else 0
+    return dict(recfm=bits, lrecl=num(hdr2[10:15]), blksize=num(hdr2[5:10]))
+
+def tape_records(blocks, r1):
+    """Deblock a tape file; V segments are joined into whole records."""
+    if r1['recfm'] & 0xC0 != 0x40:
+        return [r for blk in blocks for r in records(blk, r1)]
+    out, part = [], None
+    for blk in blocks:
+        p = 4                                      # skip the BDW
+        while p + 4 <= len(blk):
+            ln = struct.unpack('>H', blk[p:p + 2])[0]
+            if ln < 4:
+                break
+            code = blk[p + 2] & 0x03
+            seg = blk[p + 4:p + ln]
+            p += ln
+            if code == 0:                          # a whole record
+                out.append(seg)
+            elif code == 1:                        # first segment
+                part = seg
+            elif part is not None:                 # middle or last
+                part += seg
+                if code == 2:
+                    out.append(part)
+                    part = None
+    return out
+
+def cdate(f):
+    """A label date cYYDDD -> 'yyyy-mm-dd'; anything else as it is."""
+    c, yy, ddd = f[0], f[1:3], f[3:6]
+    if c not in ' 012' or not (yy + ddd).isdigit() or not 1 <= int(ddd) <= 366:
+        return f.strip()
+    year = 1900 + (0 if c == ' ' else 100 * (int(c) + 1)) + int(yy)
+    d = datetime.date(year, 1, 1) + datetime.timedelta(int(ddd) - 1)
+    return f'{d:%Y-%m-%d}'
+
+def do_tape(data, outdir, cp, binary, seq):
+    labels, tf = tape_files(data, cp)
+    os.makedirs(outdir, exist_ok=True)
+    with open(os.path.join(outdir, '$TAPE.txt'), 'w', encoding='utf-8',
+              newline='') as f:
+        vol = [t for t in labels if t[:4] == 'VOL1']
+        if vol:
+            f.write(f'VOL1 volume={vol[0][4:10].rstrip()} '
+                    f'owner={vol[0][41:51].rstrip()}' + NL)
+        else:
+            f.write('no labels (NL)' + NL)
+        for n, (h1, h2, blocks) in enumerate(tf, 1):
+            ln = f'file{n}:'
+            if h1:
+                ln += (f' {h1[4:21].strip()} file sequence {int(h1[31:35]) if h1[31:35].isdigit() else h1[31:35]}'
+                       f' created {cdate(h1[41:47])} system {h1[60:73].strip()}')
+            if h2:
+                r1 = label_r1(h2)
+                ln += (f' RECFM={recfm_str(r1["recfm"])} LRECL={r1["lrecl"]}'
+                       f' BLKSIZE={r1["blksize"]} job/step {h2[17:34].strip()}')
+            f.write(ln + f' blocks {len(blocks)}' + NL)
+    failed = 0
+    for n, (h1, h2, blocks) in enumerate(tf, 1):
+        od = os.path.join(outdir, f'file{n}')
+        r1 = label_r1(h2)
+        recs = tape_records(blocks, r1)
+        if recs and copyr1(recs[0]):
+            failed += do_pds(recs, od, cp, binary, seq)
+        elif recs:
+            do_seq(r1, recs, od, cp, binary, seq)
+    return failed
 
 # ------------------------------------------------------------ IEBCOPY
 def recfm_str(r):
@@ -579,11 +756,14 @@ def do_pds(recs, outdir, cp, binary, seq):
     return failed
 
 # ------------------------------------------------------------ sequential
-def do_seq(attrs, recs, outdir, cp, binary, seq):
-    os.makedirs(outdir, exist_ok=True)
+def seq_r1(attrs):
+    """RECFM and LRECL of a sequential XMIT file, from its text units."""
     rf = attrs.get(INMRECFM)
-    r1 = dict(recfm=rf[0][0] if rf and rf[0] else 0x80,
-              lrecl=tu_num(attrs.get(INMLRECL, [])))
+    return dict(recfm=rf[0][0] if rf and rf[0] else 0x80,
+                lrecl=tu_num(attrs.get(INMLRECL, [])))
+
+def do_seq(r1, recs, outdir, cp, binary, seq):
+    os.makedirs(outdir, exist_ok=True)
     if binary:
         with open(os.path.join(outdir, 'SEQ.bin'), 'wb') as f:
             for r in recs:
@@ -610,6 +790,9 @@ def main(argv):
         data = open(path, 'rb').read()
     except OSError:
         sys.exit(f'xmiread: cannot open {path}')
+    if is_aws(data):
+        sys.exit(1 if do_tape(data, outdir, cp, opts['BIN'] == 'YES',
+                              opts['SEQ']) else 0)
     fl = files(data, cp)
     failed = 0
     for n, (attrs, recs) in enumerate(fl):
@@ -617,7 +800,7 @@ def main(argv):
         if recs and copyr1(recs[0]):
             failed += do_pds(recs, od, cp, opts['BIN'] == 'YES', opts['SEQ'])
         elif recs:
-            do_seq(attrs, recs, od, cp, opts['BIN'] == 'YES', opts['SEQ'])
+            do_seq(seq_r1(attrs), recs, od, cp, opts['BIN'] == 'YES', opts['SEQ'])
     sys.exit(1 if failed else 0)
 
 if __name__ == '__main__':
