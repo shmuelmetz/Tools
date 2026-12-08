@@ -184,6 +184,10 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
    low two bits: 0 whole record, 1 first, 2 last, 3 middle segment.
 =====================================================================
 */
+  -- xmiwrite.rex and fdrread.rex load this file with ::requires for its
+  -- public routines; then the program itself must not run.
+  parse source . how .
+  if how == 'REQUIRES' then return
   args = splitArgs(arg(1))
   opts = .directory~new
   opts['CP'] = '037'
@@ -227,7 +231,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ AWS tapes */
 
-::routine isAws               -- does b start as an AWS tape does (layout
+::routine isAws public        -- does b start as an AWS tape does (layout
   use arg b                   -- 9)?  In an XMIT file bytes 3-4 are EBCDIC
   if b~length < 6 then return .false        -- 'IN' of INMR01, never a zero
   ln = b~substr(1, 2)~reverse~c2d           -- previous length
@@ -237,7 +241,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if bit(fl, 64) then return .true
   return bit(fl, 128) & ln > 0
 
-::routine awsGroups           -- the tape's blocks, grouped between tape
+::routine awsGroups public    -- the tape's blocks, grouped between tape
   use arg b                   -- marks (layout 9): an array of arrays
   groups = .array~new
   g = .array~new
@@ -260,7 +264,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if g~items > 0 then groups~append(g)
   return groups
 
-::routine tapeFiles           -- a tape's labels (strings, in tape order)
+::routine tapeFiles public    -- a tape's labels (strings, in tape order)
   use arg b, cp               -- and data files: directories HDR1 and HDR2
   ids = .set~of('VOL', 'HDR', 'EOF', 'EOV', 'UVL', 'UHL', 'UTL')
   labels = .array~new         -- (.nil if none) and BLOCKS (layout 10)
@@ -294,7 +298,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return .array~of(labels, out)
 
-::routine labelR1             -- RECFM, LRECL and block size from an HDR2
+::routine labelR1 public      -- RECFM, LRECL and block size from an HDR2
   use arg hdr2                -- label (layout 10); no label (NL): RECFM=U
   r1 = .directory~new
   r1['RECFM'] = 192
@@ -319,7 +323,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if f~verify('0123456789') = 0 then r1['BLKSIZE'] = f + 0
   return r1
 
-::routine tapeRecords         -- deblock a tape file; V segments are joined
+::routine tapeRecords public  -- deblock a tape file; V segments are joined
   use arg blocks, r1          -- into whole records
   out = .array~new
   if r1['RECFM']~d2c(1)~bitAnd('C0'x) \== '40'x then do
@@ -352,7 +356,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return out
 
-::routine cdate               -- a label date cYYDDD -> 'yyyy-mm-dd';
+::routine cdate public        -- a label date cYYDDD -> 'yyyy-mm-dd';
   use arg f                   -- anything else as it is
   c = f~left(1)
   yy = f~substr(2, 2)
@@ -363,7 +367,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   else year = 1900 + 100 * (c + 1) + yy
   return isoDate(year, ddd)
 
-::routine doTape
+::routine doTape public
   use arg data, outdir, cp, binary, seq
   tf = tapeFiles(data, cp)
   labels = tf[1]
@@ -416,7 +420,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ helpers */
 
-::routine splitArgs           -- command line -> words; "..." may hold blanks
+::routine splitArgs public    -- command line -> words; "..." may hold blanks
   use arg s
   out = .array~new
   s = s~strip
@@ -428,7 +432,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return out
 
-::routine readFile            -- the whole file as one string
+::routine readFile public     -- the whole file as one string
   use arg path
   s = .stream~new(path)
   if s~open('read') \== 'READY:' then do
@@ -439,7 +443,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   s~close
   return data
 
-::routine writeBin            -- write strings to a binary file
+::routine writeBin public     -- write strings to a binary file
   use arg path, items
   call SysFileDelete path
   s = .stream~new(path)
@@ -449,34 +453,34 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   s~close
 
-::routine sub                 -- substr that never pads (like a Python slice)
+::routine sub public          -- substr that never pads (like a Python slice)
   use arg s, start, len = (-1)
   avail = s~length - start + 1
   if avail <= 0 then return ''
   if len < 0 | len > avail then len = avail
   return s~substr(start, len)
 
-::routine hw                  -- big-endian binary field -> number
+::routine hw public           -- big-endian binary field -> number
   use arg s, start, len = 2
   return sub(s, start, len)~c2d
 
-::routine bit                 -- is any bit of mask on in byte value n?
+::routine bit public          -- is any bit of mask on in byte value n?
   use arg n, mask
   return n~d2c(1)~bitAnd(mask~d2c(1)) \== '00'x
 
-::routine lpad                -- pad on the right, never truncate; the width
+::routine lpad public         -- pad on the right, never truncate; the width
   use arg s, w                -- is in characters (s is UTF-8)
   n = w - utf8Len(s)
   if n <= 0 then return s
   return s || ''~left(n)
 
-::routine rpad                -- pad on the left, never truncate; the width
+::routine rpad public         -- pad on the left, never truncate; the width
   use arg s, w                -- is in characters (s is UTF-8)
   n = w - utf8Len(s)
   if n <= 0 then return s
   return ''~left(n) || s
 
-::routine utf8Len             -- characters in a UTF-8 string: bytes that
+::routine utf8Len public      -- characters in a UTF-8 string: bytes that
   use arg s                   -- are not continuation bytes (X'80'-X'BF')
   n = 0
   do i = 1 to s~length
@@ -496,7 +500,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
    translate tables ASCIIIN/ASCIIOUT for the bytes that map to ASCII, so
    that decode can use TRANSLATE for most of a record. */
 
-::routine loadCodepage
+::routine loadCodepage public
   use arg spec
   here = .File~new(.context~package~name)~parent
   if spec~verify('/\.', 'M') > 0 then paths = .array~of(spec)
@@ -553,7 +557,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   cp['ASCIIOUT'] = aout~string
   return cp
 
-::routine utf8                -- code point -> UTF-8 string
+::routine utf8 public         -- code point -> UTF-8 string
   use arg c
   if c < 128 then return c~d2c(1)
   if c < 2048 then return (192 + c % 64)~d2c(1) || (128 + c // 64)~d2c(1)
@@ -562,7 +566,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   return (240 + c % 262144)~d2c(1) || (128 + c % 4096 // 64)~d2c(1) ||,
          (128 + c % 64 // 64)~d2c(1) || (128 + c // 64)~d2c(1)
 
-::routine decode              -- EBCDIC bytes -> UTF-8 through table cp
+::routine decode public       -- EBCDIC bytes -> UTF-8 through table cp
   use arg b, cp
   ain = cp['ASCIIIN']
   aout = cp['ASCIIOUT']
@@ -583,7 +587,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ NETDATA */
 
-::routine files               -- the transmission's files: array of
+::routine files public        -- the transmission's files: array of
   use arg b, cp               -- directories ATTRS (text units) and RECS
   out = .array~new
   pending = .directory~new
@@ -624,7 +628,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return out
 
-::routine textunits           -- text units (layout 3): key -> array of data
+::routine textunits public    -- text units (layout 3): key -> array of data
   use arg rec, cp
   tu = .directory~new
   if decode(rec~left(6), cp) == 'INMR02' then p = 11  -- layout 2
@@ -645,7 +649,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ IEBCOPY */
 
-::routine recfmStr            -- DS1RECFM bits (layout 4) -> 'FB', 'VBA', ...
+::routine recfmStr public     -- DS1RECFM bits (layout 4) -> 'FB', 'VBA', ...
   use arg r
   rb = r~d2c(1)
   select
@@ -660,7 +664,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if bit(r, 2)  then s = s'M'
   return s
 
-::routine copyr1              -- parse COPYR1 (layout 4); .nil if not one
+::routine copyr1 public       -- parse COPYR1 (layout 4); .nil if not one
   use arg rec
   if rec~length < 38 | rec~substr(2, 3) \== 'CA6D0F'x then return .nil
   r1 = .directory~new
@@ -674,7 +678,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if r1['HDRS'] = 0 then r1['HDRS'] = 2
   return r1
 
-::routine extents             -- DEB extents (layout 4): array of arrays
+::routine extents public      -- DEB extents (layout 4): array of arrays
   use arg rec2                -- (start CC, start HH, tracks)
   ext = .array~new
   do e = 0 to rec2~subchar(1)~c2d - 1                 -- DEBNMEXT
@@ -684,7 +688,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return ext
 
-::routine blocksOf            -- unload records -> array of (prefix, key, data)
+::routine blocksOf public     -- unload records -> array of (prefix, key, data)
   use arg recs                -- (layout 5)
   out = .array~new
   do r over recs
@@ -698,7 +702,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return out
 
-::routine directory           -- directory entries (layout 6) and the index
+::routine directory public    -- directory entries (layout 6) and the index
   use arg blocks, cp          -- of the first block after them
   ents = .array~new
   k = 1
@@ -728,18 +732,18 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ user data */
 
-::routine packed              -- packed decimal -> digits, sign dropped
+::routine packed public       -- packed decimal -> digits, sign dropped
   use arg bb
   s = bb~c2x
   if s \== '' & 'ABCDEF'~pos(s~right(1)) > 0 then s = s~left(s~length - 1)
   return s
 
-::routine isoDate             -- year, day of year -> 'yyyy-mm-dd'
+::routine isoDate public      -- year, day of year -> 'yyyy-mm-dd'
   use arg year, ddd
   d = .DateTime~new(year, 1, 1)~addDays(ddd - 1)~standardDate
   return d~left(4)'-'d~substr(5, 2)'-'d~right(2)
 
-::routine julian              -- 0CYYDDDF (layout 7) -> 'yyyy-mm-dd', or .nil
+::routine julian public       -- 0CYYDDDF (layout 7) -> 'yyyy-mm-dd', or .nil
   use arg bb
   s = packed(bb)
   if s~length < 6 then s = s~right(6, '0')
@@ -751,7 +755,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if ddd < 1 | ddd > 366 then return .nil
   return isoDate(1900 + 100 * c + yy, ddd)
 
-::routine spfstats            -- ISPF statistics (layout 7) -> directory or .nil
+::routine spfstats public     -- ISPF statistics (layout 7) -> directory or .nil
   use arg ud, cp
   if ud~length \= 30 & ud~length \= 40 then return .nil
   cre = julian(ud~substr(5, 4))
@@ -778,7 +782,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   st['USER'] = decode(ud~substr(21, 8), cp)~strip('B', ' ')
   return st
 
-::routine updtx               -- IEBUPDTX SSI and TIMES (layout 8), or .nil
+::routine updtx public        -- IEBUPDTX SSI and TIMES (layout 8), or .nil
   use arg ud
   if ud~length = 4 then return 'SSI='ud~c2x
   if ud~length = 8 then do
@@ -798,7 +802,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ records */
 
-::routine records             -- deblock one physical block
+::routine records public      -- deblock one physical block
   use arg block, r1
   fmt = r1['RECFM']
   out = .array~new
@@ -820,7 +824,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return out
 
-::routine splitSeq            -- SEQ=YES or ISPF: take the sequence field
+::routine splitSeq public     -- SEQ=YES or ISPF: take the sequence field
   use arg recs, r1, seq       -- out of each record
   -- The field is the last 8 columns of an F record and the first 8 bytes
   -- after the RDW of a V record (TSO EDIT and ISPF standard numbering);
@@ -852,7 +856,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   end
   return .array~of(nums, rest)
 
-::routine writeText           -- a member as text; with SEQ=YES or ISPF a
+::routine writeText public    -- a member as text; with SEQ=YES or ISPF a
   use arg fn, recs, r1, cp, seq   -- numbered member's lines start with
   sr = splitSeq(recs, r1, seq)    -- the number and a blank
   nums = sr[1]
@@ -867,7 +871,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   s~close
   return
 
-::routine line                -- one record as a line of text
+::routine line public         -- one record as a line of text
   use arg rec, r1, cp
   fmt = r1['RECFM']
   if bit(fmt, 2) & rec \== '' then t = rec~left(1)~c2x' 'decode(rec~substr(2), cp)
@@ -885,7 +889,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
    Windows ignores case in file names, so there a name is compared with
    its ASCII letters upper-cased. */
 
-::routine fileName            -- '' if the member name (UTF-8) can be a file
+::routine fileName public     -- '' if the member name (UTF-8) can be a file
   use arg name                -- name as it is; else why not
   windows = .File~separator == '\'
   if windows then badch = '<>:"/\|?*'
@@ -912,7 +916,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ PDS */
 
-::routine doPds
+::routine doPds public
   use arg recs, outdir, cp, binary, seq
   sep = .File~separator
   r1 = copyr1(recs[1])
@@ -923,11 +927,17 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   res = directory(blocks, cp)
   ents = res[1]
   k = res[2]
-  do while k <= blocks~items                               -- skip the EOF
-    if blocks[k][3]~length \= 0 then leave                  -- after the
-    k = k + 1                                              -- directory
-  end
   tc = r1['TRKCYL']
+  -- Skip the EOF after the directory, but not the EOF of an empty member
+  -- (a member with no data is just its EOF block).
+  ttrs = .set~new
+  do e over ents; ttrs~put(e['TTR']); end
+  do while k <= blocks~items
+    if blocks[k][3]~length \= 0 then leave
+    t = ttrOf(blocks[k][1], ext, tc)
+    if t \== .nil, ttrs~hasIndex(t) then leave
+    k = k + 1
+  end
 
   -- Group the blocks into members; each member ends with a DL=0 block.
   members = .array~new
@@ -1046,7 +1056,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
       ents~items 'entries,' written 'written, matched by' method
   return failed
 
-::routine acpName             -- Windows: the name (UTF-8) in the active code
+::routine acpName public      -- Windows: the name (UTF-8) in the active code
   use arg name                -- page, or .nil if that code page cannot hold it
   -- ooRexx on Windows hands file names to Windows in the active code page
   -- (8-bit; Windows-1252 here), not UTF-8: UTF-8 bytes would be written
@@ -1061,12 +1071,12 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if u.!TEXT \== name then return .nil
   return a.!TEXT
 
-::routine fold                -- a name as Windows compares file names:
+::routine fold public         -- a name as Windows compares file names:
   use arg name, windows       -- ASCII letters upper-cased; elsewhere as is
   if windows then return name~upper
   return name
 
-::routine ttrOf               -- TTR of a block (layout 5), or .nil
+::routine ttrOf public        -- TTR of a block (layout 5), or .nil
   use arg h, ext, tc
   m = h~subchar(2)~c2d
   cc = hw(h, 5)
@@ -1080,7 +1090,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 
 /* ------------------------------------------------------------ sequential */
 
-::routine seqR1               -- RECFM and LRECL of a sequential XMIT
+::routine seqR1 public        -- RECFM and LRECL of a sequential XMIT
   use arg attrs               -- file, from its text units
   r1 = .directory~new
   r1['RECFM'] = 128
@@ -1092,7 +1102,7 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
   if attrs~hasIndex(66) then r1['LRECL'] = attrs[66][1]~c2d   -- X'0042'
   return r1
 
-::routine doSeq
+::routine doSeq public
   use arg r1, recs, outdir, cp, binary, seq
   .File~new(outdir)~makeDirs
   if binary then call writeBin outdir || .File~separator || 'SEQ.bin', recs

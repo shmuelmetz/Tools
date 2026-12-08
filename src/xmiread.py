@@ -648,9 +648,6 @@ def do_pds(recs, outdir, cp, binary, seq):
     ext = extents(recs[1])
     blocks = blocks_of(recs[r1['hdrs']:])
     ents, k = directory(blocks, cp)
-    data = blocks[k:]
-    while data and len(data[0][2]) == 0:           # EOF after the directory
-        data = data[1:]
     tc = r1['trkcyl']
 
     def ttr_of(h):                                 # layout 5
@@ -662,6 +659,13 @@ def do_pds(recs, outdir, cp, binary, seq):
         scc, shh, _ = ext[m]
         trk = sum(e[2] for e in ext[:m]) + (cc * tc + hh) - (scc * tc + shh)
         return (trk << 8) | r
+
+    # Skip the EOF after the directory, but not the EOF of an empty
+    # member (a member with no data is just its EOF block).
+    ttrs = {e['ttr'] for e in ents}
+    data = blocks[k:]
+    while data and len(data[0][2]) == 0 and ttr_of(data[0][0]) not in ttrs:
+        data = data[1:]
 
     # Group the blocks into members; each member ends with a DL=0 block.
     members = []
