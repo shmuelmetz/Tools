@@ -85,9 +85,12 @@ Design notes: `docs/prefix-macro-framework.md` and
 
 ### CaseMacros (REXX macros for THE, XEDIT and ISPF EDIT)
 
-Commands that change the case of identifiers, and nothing more: `CML`
-camel case (`my_Var_Name`), `SNK` snake case (all lower), `SNT`
-sentence case (`My_var_name`). From the command line with a target
+Commands that change case: `CML` camel case (`my_Var_Name`) and `SNK`
+snake case (all lower) change each identifier on its own; `SNT`
+sentence case (`My_var_name`) changes all the words of a sentence,
+capitalizing the first; `TTL` title case (`My_Var_Name`) capitalizes
+every word of a sentence except small words (a, the, of ...). From the
+command line with a target
 (THE and XEDIT, within the zone; in THE, `CML BLOCK` changes the
 highlighted text) or with labels and columns (ISPF, e.g.
 `CML .F .L 10 40`), and as prefix or line commands (`CML5`,

@@ -3,12 +3,13 @@
    Written by Claude (Opus 5.5), 6 Dec 2026, for
    Seymour J. Metz (Shmuel). Not yet run on z/OS.
 
-   Called by the edit macros CML, SNK and SNT (one per style):
+   Called by the edit macros CML, SNK, SNT and TTL (one per style):
      CASECNV style [.lab1 .lab2] [startcol [endcol]]
      CASECNV style LINES first last   (from a line command)
    style:  CML  camel case      my_Var_Name   myVarName
            SNK  snake case      my_var_name   myvarname
            SNT  Sentence case   My_var_name   Myvarname
+           TTL  Title case      My_Var_Name   MyVarName
    Only the case of letters changes: no character is added, removed
    or moved.
    Everything follows CHANGE (z/OS 3.2 ISPF Edit and Edit Macros,
@@ -33,12 +34,15 @@ Lower  = 'abcdefghijklmnopqrstuvwxyz'
 Upper  = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 Digits = '0123456789'
 Idchars = Lower || Upper || Digits || '_'
+/* TTL keeps these in lower case, except at the start of a sentence */
+Small = 'a an the and but or nor for as at by in of on to'
 
 parse var PARMS Style Ops
 Style = translate(Style, Upper, Lower)
-if Style <> 'CML' & Style <> 'SNK' & Style <> 'SNT' then
+if wordpos(Style, 'CML SNK SNT TTL') = 0 then
    call Fail 'Invalid style', ,
-             'CASECNV: the style must be CML, SNK or SNT.'
+             'CASECNV: the style must be CML, SNK, SNT or TTL.'
+Sentences = (wordpos(Style, 'SNT TTL') > 0)   /* track sentences */
 
 /* operands: LINES first last, or labels and columns in any order */
 Labs = ''
@@ -122,7 +126,7 @@ Convert_line:
    do forever
       Cl_s = verify(Line, Idchars, 'M', Cl_p)
       if Cl_s = 0 | Cl_s > Col_r then leave
-      if Style = 'SNT' then call Gap substr(Line, Cl_p, Cl_s - Cl_p), 0
+      if Sentences then call Gap substr(Line, Cl_p, Cl_s - Cl_p), 0
       Cl_e = verify(Line, Idchars, 'N', Cl_s)
       if Cl_e = 0 then Cl_e = length(Line) + 1
       Cl_e = Cl_e - 1
@@ -136,7 +140,7 @@ Convert_line:
       Line = overlay(Convert_id(Id), Line, Cl_s)
       Start_sentence = 0
       end
-   if Style = 'SNT' then do
+   if Sentences then do
       Cl_n = max(0, min(Col_r, length(Line)) - Cl_p + 1)
       call Gap substr(Line, Cl_p, Cl_n), 1
       end
@@ -163,6 +167,8 @@ Gap:
      SNK  all lower case                                 (my_var_name)
      SNT  first word capitalized at the start of a sentence, the rest
           lower case                                     (My_var_name)
+     TTL  every word capitalized, except the small words (see Small)
+          not at the start of a sentence                 (My_Var_Name)
    Digits and underscores are kept as they are. */
 Convert_id:
    parse arg Id
@@ -191,10 +197,35 @@ Convert_id:
       Cap_it = 0
       if Style = 'CML' & Wn > 1 & First then Cap_it = 1
       if Style = 'SNT' & Wn = 1 & First & Start_sentence then Cap_it = 1
+      if Style = 'TTL' & First then do
+         Cap_it = 1
+         if Wn > 1 | Start_sentence = 0 then
+            if Is_small(Id, n) then Cap_it = 0
+         end
       if Cap_it then R = R || translate(c, Upper, Lower)
       else R = R || translate(c, Lower, Upper)
       end
    return R
+
+/* Is_small -- 1 if the word of Sm_id that starts at Sm_n is in Small;
+   its end is found by the word rules of Convert_id. */
+Is_small:
+   parse arg Sm_id, Sm_n
+   Sm_e = Sm_n + 1                   /* the column after the word */
+   do while Sm_e <= length(Sm_id)
+      Sm_c = substr(Sm_id, Sm_e, 1)
+      if Sm_c = '_' then leave
+      if pos(Sm_c, Upper) > 0 then do
+         Sm_p = substr(Sm_id, Sm_e - 1, 1)
+         Sm_q = substr(Sm_id, Sm_e + 1, 1)
+         if pos(Sm_p, Lower || Digits) > 0 then leave
+         if pos(Sm_p, Upper) > 0 & Sm_q <> '' then
+            if pos(Sm_q, Lower) > 0 then leave
+         end
+      Sm_e = Sm_e + 1
+      end
+   Sm_w = translate(substr(Sm_id, Sm_n, Sm_e - Sm_n), Lower, Upper)
+   return (wordpos(Sm_w, Small) > 0)
 
 Fail:
    parse arg ZEDSMSG, ZEDLMSG

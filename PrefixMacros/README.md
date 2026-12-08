@@ -1,12 +1,13 @@
 # PrefixMacros
 
 Prefix macros for THE and for XEDIT under CMS that insert prettyprinted
-control structures, by Seymour J. Metz (H: Shmuel שמואל בן לייביש ולאה).
-The author originally wrote the XEDIT macros by hand under VM/SP HPO
-V6. The generator, the GML, ooRexx, NetRexx and PL/I macros, and the
-November 2026 changes to the others were developed with AI assistance
-from Claude Opus 5.5 (Anthropic); the first line of each macro says
-which.
+control structures, with automatic adjustment of indentation level and
+cursor. Seymour J. Metz (H: Shmuel שמואל בן לייביש ולאה) wrote the
+XEDIT macros for REXX, assembler structured programming macros and GML
+at Logicon, under VM/SP HPO V6. Claude Opus 5.5 (Anthropic) wrote the
+ooRexx, NetRexx and PL/I macros, updated the assembler prefix macro for
+the HLASM Toolkit structured programming macros, and extended the REXX
+and GML macros.
 
 | Macro (THE / XEDIT) | Language |
 |---------------------|----------|
@@ -18,21 +19,21 @@ which.
 | `pfxgmlw.the` / `PFXGMLW XEDIT` | Waterloo GML |
 | `pfxgmlss.the` / `PFXGMLSS XEDIT` | DCF GML Starter Set |
 
-The macros are in Classic Rexx, to run under CMS and under THE with
+The macros are in Classic Rexx, and run under CMS and under THE with
 Regina.
 
 ## Use
 
-Each command is a prefix command, made known to the editor with
+You make each prefix command known to the editor with
 `SET PREFIX SYNONYM`, normally from a profile for the file type, e.g.
-`SET PREFIX SYNONYM DO PFXREXX`. It inserts a template for a control
-structure, with the cursor and indentation set from the line above, and
-with commands set pending on the body lines: a body line you complete
-gets a new one below it, and a body line left as inserted is deleted.
-The GML macros take one synonym, `:`, with the tag as the operand
-(`:H1`). The full list of commands for each language is in
-`Prefix.Macros.pdf` (also `Prefix.Macros.odt`), with slides in
-`pfx.slides.pdf` and `.odp`.
+`SET PREFIX SYNONYM DO PFXREXX`. The command inserts a template for a
+control structure, sets the cursor and indentation from the line above,
+and sets commands pending on the body lines: when you complete a body
+line, the macro adds a new one below it, and it deletes a body line you
+leave as inserted. The GML macros take one synonym, `:`, with the tag
+as the operand (`:H1`). `Prefix.Macros.pdf` (also
+`Prefix.Macros.odt`) lists the commands for each language;
+`pfx.slides.pdf` and `.odp` hold the slides.
 
 For THE, `PROFILE.THE` sets XEDIT compatibility and calls `pfx.the`,
 which issues the `SET PREFIX SYNONYM` commands for the file's type
@@ -42,12 +43,9 @@ commands for its profile.
 
 ## Package
 
-The release zip (`make release`) holds the THE and XEDIT macros, the
-THE setup files, the documentation, `pfx-credits.txt`, this README and
-the license. The macros are generated from `src/` and `lang/` by the
-ooRexx generator in `gen/`; see `GNUmakefile` and
-`docs/prefix-macro-framework.md`. Sources for the language definitions
-are in `BIBLIOGRAPHY.md`.
+The package holds the THE and XEDIT macros, the THE setup files
+(`PROFILE.THE`, `pfx.the`), the documentation, `pfx-credits.txt`,
+`README.md` and the license.
 
 ## License
 

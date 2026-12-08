@@ -14,7 +14,7 @@
 #
 # Written by Claude (Opus 5.5), 6 Dec 2026, for Seymour J. Metz (Shmuel).
 
-NAMES := casecnv cml snk snt idfmt camel snake
+NAMES := casecnv cml snk snt ttl idfmt camel snake
 THE   := $(foreach n,$(NAMES),build/the/$(n).the)
 XEDIT := $(foreach n,$(NAMES),build/xedit/$(shell echo $(n) | tr a-z A-Z).XEDIT)
 
@@ -32,6 +32,7 @@ build/xedit/CASECNV.XEDIT: src/casecnv.rex
 build/xedit/CML.XEDIT: src/cml.rex
 build/xedit/SNK.XEDIT: src/snk.rex
 build/xedit/SNT.XEDIT: src/snt.rex
+build/xedit/TTL.XEDIT: src/ttl.rex
 build/xedit/IDFMT.XEDIT: src/idfmt.rex
 build/xedit/CAMEL.XEDIT: src/camel.rex
 build/xedit/SNAKE.XEDIT: src/snake.rex

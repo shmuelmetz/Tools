@@ -2,7 +2,7 @@
 
 Editor commands that change the case of identifiers, and separate
 commands that change their format, for THE, XEDIT and ISPF EDIT. Written by Claude (Opus 5.5), 6 Dec 2026, for
-Seymour J. Metz (Shmuel). `CML`, `SNK` and `SNT` change case only:
+Seymour J. Metz (Shmuel). `CML`, `SNK`, `SNT` and `TTL` change case only:
 no character is added, removed or moved.
 
 | Command | Case | `my_var_name` | `MY_VAR` | `myVarName` |
@@ -10,6 +10,7 @@ no character is added, removed or moved.
 | `CML` | camel case: first word lower, later words capitalized | `my_Var_Name` | `my_Var` | `myVarName` |
 | `SNK` | snake case: all lower | `my_var_name` | `my_var` | `myvarname` |
 | `SNT` | sentence case: first word of a sentence capitalized | `My_var_name` | `My_var` | `Myvarname` |
+| `TTL` | title case: every word capitalized, except small words | `My_Var_Name` | `My_Var` | `MyVarName` |
 
 They are not part of PrefixMacros (structured input) and follow the
 conventions of each host editor.
@@ -23,6 +24,12 @@ capital of a run of capitals followed by a lower case letter
 (`XMLHttp` = `XML Http`). A sentence starts at the start of the text
 being changed and after `.`, `!` or `?` followed by a blank or ending
 the line.
+
+`CML` and `SNK` change each identifier on its own; `SNT` and `TTL`
+work on all the words of a sentence. `TTL` leaves the small words
+(a, an, the, and, but, or, nor, for, as, at, by, in, of, on, to) in
+lower case except at the start of a sentence: `the end of the war`
+becomes `The End of the War`.
 
 As with each editor's CHANGE command, only identifiers that lie
 entirely within the columns are changed.
@@ -40,18 +47,18 @@ entirely within the columns are changed.
 - Prefix area: `CML`, `CML5`, and `CMLL` on the first and last lines of
   a block (as with THE's `lcc` and `ucc`). The profile needs
   `SET PREFIX SYNONYM CML CML` and `SET PREFIX SYNONYM CMLL CML`, and
-  the same for `SNK`/`SNKK` and `SNT`/`SNTT`.
+  the same for `SNK`/`SNKK`, `SNT`/`SNTT` and `TTL`/`TTLL`.
 
 The same Rexx file serves both editors; `make build` copies
 `src/<name>.rex` to `build/the/<name>.the` and
 `build/xedit/<NAME>.XEDIT`, and `make check` fails if they differ.
 `make release` zips the THE, XEDIT and ISPF macros with this README
 into `out/CaseMacros-<version>.zip`.
-`CML`, `SNK` and `SNT` are front ends; the work is in `CASECNV`.
+`CML`, `SNK`, `SNT` and `TTL` are front ends; the work is in `CASECNV`.
 
 ## ISPF EDIT (`ispf/`)
 
-TSO/E REXX edit macros: upload `CASECNV`, `CML`, `SNK` and `SNT` to a
+TSO/E REXX edit macros: upload `CASECNV`, `CML`, `SNK`, `SNT` and `TTL` to a
 SYSEXEC or SYSPROC library (lines stay within column 72).
 
 - Command line, as with CHANGE: `CML [.A .B] [startcol [endcol]]`,
@@ -66,7 +73,7 @@ SYSEXEC or SYSPROC library (lines stay within column 72).
   command table (ISPF option 3.16, "Table is an EDIT line command
   table"), with one row per command: User Command `CML`, Macro `CML`,
   Program Macro `N`, Block Format `Y`, Multi line `Y`, Dest Used `N`;
-  likewise `SNK` and `SNT`. Name the table in the Line Command Table
+  likewise `SNK`, `SNT` and `TTL`. Name the table in the Line Command Table
   field of the Edit or View entry panel.
 
 Source: *z/OS 3.2 ISPF Edit and Edit Macros*, SC19-3621-70, "Working
