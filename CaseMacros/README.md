@@ -111,7 +111,11 @@ Upload `IDFMT`, `CAMEL` and `SNAKE` with the others for ISPF.
 
 ## Testing
 
-THE: tested in CRXTHE 0.9.1 with Regina, in batch mode (command-line
+`TTL`: its conversion routines (the same in the ISPF version) ran
+under ooRexx; nobody has yet run `TTL` in THE.
+
+THE: the other commands were tested in CRXTHE 0.9.1 with Regina, in
+batch mode (command-line
 targets, prefix forms called as THE calls them) and with a startup
 profile for MARK (stream, box and line blocks). The commands were not
 typed interactively, and highlighting with the mouse was not tried.
