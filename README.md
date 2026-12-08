@@ -219,6 +219,24 @@ libraries; also compare on real XMIT files (CBT Tape Files 860, 861,
 `BIN=YES`). AWS input was compared on nine tapes from 1977-1983: SL
 tapes of IEBCOPY unloads and listings, FDR dumps and one NL tape.
 
+### fdrread (Python)
+
+Rebuild a disk volume from an FDR full-volume dump on an AWS tape and
+extract its data sets, with a map of the volume. Data in WYLBUR edit
+format is decoded to text. Written by Claude (Opus 5.5).
+
+This tool rests on the work of Gerhard Postpischil ז״ל (1943-2019): the FDR
+dump format comes from his `@FDRREAD` and the WYLBUR edit format from
+his `WDCOM` routine in `@SERVICE`, both in CBT Tape File 860. In
+memoriam: https://edp.org/GerhardPostpischil/
+
+```
+python src/fdrread.py tape.aws outdir
+```
+
+Tested on four FDR dumps from 1978-1980; every track was rebuilt with no
+bytes left over.
+
 ## Techniques
 
 Papers on programming techniques, in TeX (build with `xelatex`, twice).
