@@ -237,6 +237,29 @@ python src/fdrread.py tape.aws outdir
 Tested on four FDR dumps from 1978-1980; every track was rebuilt with no
 bytes left over.
 
+### xmiwrite (Python)
+
+Write a TSO XMIT file of a PDS, as CBT Tape files are distributed: the
+reverse of xmiread. The source is either a directory of members as
+xmiread writes them (`member.txt` text, `member.bin` raw records) or a
+file of an AWS tape that holds an IEBCOPY unload, which is wrapped
+unchanged. Members from a directory get ISPF statistics (today's date,
+the line count, `ID=`). Written by Claude (Opus 5.5); the layouts are in
+the comments at the top, with xmiread's.
+
+```
+python src/xmiwrite.py dir out.xmi [DSN=name] [ID=userid] [CP=nnn|file]
+                       [LRECL=80] [BLKSIZE=3120] [RECFM=F|FB]
+python src/xmiwrite.py tape.aws out.xmi FILE=n [DSN=name]
+```
+
+Tested by reading its output back with xmiread: the 44 FB 80 libraries
+on three tapes from 1977-1983, and 54 of the 60 from two FDR dumps,
+come back member for member. The other 6 have members holding CR or
+LF bytes (object decks, mostly), which a text line cannot carry; such
+members need `.bin` input, which was tested by a BIN=YES round trip. A tape file wrapped with `FILE=` extracts identically to
+the tape itself. Not yet tested with TSO RECEIVE.
+
 ## Techniques
 
 Papers on programming techniques, in TeX (build with `xelatex`, twice).
