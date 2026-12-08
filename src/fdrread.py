@@ -125,8 +125,10 @@ def main():
         sys.exit('no data file')
     fb = data[0]
     head = fb[0]
-    print('header:', eb(head[4:20]), head[20:24].hex())
     trk, bad = tracks_of(fb[1:-1] if len(fb[-1]) == 24 else fb[1:])
+    if not trk:
+        sys.exit('no track images found: not an FDR dump?')
+    print('header:', eb(head[4:20]), head[20:24].hex())
     print(f'{len(trk)} tracks rebuilt, {bad} track images with leftover bytes')
     os.makedirs(outdir, exist_ok=True)
     # VTOC: key 44, data 96
@@ -264,4 +266,5 @@ def main():
                 write(os.path.join(od, n + '.txt'), deblock(blocks_from(tt, r)))
     mapf.close()
 
-main()
+if __name__ == '__main__':
+    main()
