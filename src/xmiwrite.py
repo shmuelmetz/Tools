@@ -5,9 +5,10 @@ The reverse of xmiread.py, whose layouts (numbered there) this follows.
 The output is what TSO TRANSMIT writes for a PDS: an IEBCOPY unload
 wrapped in NETDATA control records, as CBT Tape files are distributed.
 
-usage: python xmiwrite.py source out.xmi [DSN=name] [FILE=n] [CP=nnn|file]
-                          [LRECL=80] [BLKSIZE=3120] [RECFM=FB]
-                          [FROM=node.user] [TO=node.user] [ID=userid]
+usage: python xmiwrite.py source out.xmi [DSN=name] [FILE=n] [ADD=dir]
+                          [CP=nnn|file] [LRECL=80] [BLKSIZE=3120] [RECFM=FB]
+                          [STATS=YES|NO] [FROM=node.user] [TO=node.user]
+                          [ID=userid]
 
   source  either
           - a directory of members, one file each, as xmiread writes
@@ -19,10 +20,18 @@ usage: python xmiwrite.py source out.xmi [DSN=name] [FILE=n] [CP=nnn|file]
             LRECL; a line too long, or with a character the code page
             lacks, is reported and the member is not written.  Each
             member gets ISPF statistics (version 01.00, today's date,
-            its line count, ID= as the user ID).  RECFM= F or FB only.
+            its line count, ID= as the user ID), or none with STATS=NO.
+            RECFM= F or FB only.
           - an AWS virtual tape with FILE=n: tape file n must be an
             IEBCOPY unload; its records are wrapped unchanged, so the
             directory, statistics and user data are kept as they are.
+  ADD=    with FILE=n, a directory of members (as above) to add to the
+          tape's unload.  The unload is then rebuilt (layout B), keeping
+          each original member's records and directory user data (ISPF
+          statistics, IEBUPDTX SSI and TIMES ...) as they were; the added
+          members get statistics as above, or none with STATS=NO.  The
+          tape's RECFM must be F or FB, with no aliases or notes; an added
+          member whose name is already in the unload is not written.
   DSN=    the data set name recorded in the file (INMDSNAM); RECEIVE
           offers it as the default name.  Default: the source's name.
   FROM=, TO=  origin and destination node.user (INMR01); default
@@ -47,8 +56,9 @@ Layouts beyond xmiread.py's:
      extent of a 3390 starting at cylinder 1, track 0 (the device
      information is copied from CBT Tape File 861); the directory
      blocks, eleven to a record, with zero count fields as in that
-     file; then each member's blocks, one to a record, ended by a
-     block with DL=0.  Block addresses follow the 3390 track capacity
+     file, the last record ending with the directory's end-of-file
+     block (12 bytes of zeros); then each member's blocks, one to a
+     record, ended by a block with DL=0.  Block addresses follow the 3390 track capacity
      (1729 cells of 34 bytes; a block takes 10 cells, plus 9 + key
      cells for a key, plus 9 + data cells), so the TTRs in the
      directory match the blocks.
@@ -131,17 +141,31 @@ def pdate(d):
     return bytes.fromhex(f'0{c}{d.year % 100:02d}{d.timetuple().tm_yday:03d}F')
 
 def unload(members, recfm, lrecl, blksize, userid):
-    """IEBCOPY unload records for [(name8, [records])], sorted."""
+    """IEBCOPY unload records for [(name8, [records], user data)], sorted.
+    User data None means ISPF statistics made now (layout B)."""
     now = datetime.datetime.now()
     trk = Track()
-    # directory size: entries are 12 bytes + 30 of statistics
-    nent = len(members) + 1
-    per = 254 // 42
-    ndir = -(-nent // per)
+    def stats(n):
+        return (bytes([1, 0, 0, int(f'{now.second:02d}', 16)]) + pdate(now) + pdate(now)
+                + bytes.fromhex(f'{now.hour:02d}{now.minute:02d}')
+                + struct.pack('>HHH', min(n, 65535), min(n, 65535), 0) + userid)
+    uds = [stats(len(recs)) if ud is None else ud for _, recs, ud in members]
+    # directory blocks hold up to 254 bytes of entries (12 + user data
+    # each), the end entry included; the sizes do not depend on the TTRs
+    groups, cur, used = [], [], 0
+    for i, ud in enumerate(uds + [b'']):
+        size = 12 + len(ud)
+        if used + size > 254:
+            groups.append(cur)
+            cur, used = [], 0
+        cur.append(i)
+        used += size
+    groups.append(cur)
+    ndir = len(groups)
     dir_addr = [trk.place(8, 256) for _ in range(ndir)]
     data = []
     ents = []
-    for name, recs in members:
+    for (name, recs, _), ud in zip(members, uds):
         first = None
         for i in range(0, max(len(recs), 1), blksize // lrecl):
             blk = b''.join(recs[i:i + blksize // lrecl])
@@ -153,21 +177,20 @@ def unload(members, recfm, lrecl, blksize, userid):
         cc, hh, r, ttr = trk.place(0, 0)
         first = first if first is not None else ttr
         data.append(struct.pack('>BBHHHBBH', 0, 0, 0, cc, hh, r, 0, 0))
-        n = len(recs)
-        stats = (bytes([1, 0, 0, int(f'{now.second:02d}', 16)]) + pdate(now) + pdate(now)
-                 + bytes.fromhex(f'{now.hour:02d}{now.minute:02d}')
-                 + struct.pack('>HHH', min(n, 65535), min(n, 65535), 0) + userid)
-        ents.append(name + num(first, 3) + bytes([15]) + stats)
+        ents.append(name + num(first, 3) + bytes([len(ud) // 2]) + ud)
     ents.append(b'\xff' * 8 + bytes(4))            # a full entry, as IEBCOPY writes
     # directory blocks: key = last name in the block
     dblocks = []
-    for i in range(ndir):
-        chunk = ents[i * per:(i + 1) * per]
+    for g in groups:
+        chunk = [ents[i] for i in g]
         body = b''.join(chunk)
         key = chunk[-1][:8] if chunk else b'\xff' * 8
         blk = (num(len(body) + 2, 2) + body).ljust(256, b'\0')
         dblocks.append(bytes(12)[:9] + bytes([8]) + num(256, 2) + key + blk)
     dirrecs = [b''.join(dblocks[i:i + 11]) for i in range(0, len(dblocks), 11)]
+    dirrecs[-1] += bytes(12)          # the directory's EOF: a zero prefix, DL=0,
+                                      # at the end of the last directory record
+                                      # (as in CBT Tape Files 860 and 861)
     ntrk = trk.trk + 1
     r1 = (bytes([0]) + bytes.fromhex('CA6D0F') + num(0x0200, 2) + num(blksize, 2)
           + num(lrecl, 2) + bytes([recfm, 0, 0, 0]) + num(3120, 2) + DEV3390)
@@ -201,25 +224,24 @@ def control(cpenc, src, dsn, attrs, size):
            + tu('INMLRECL', num(80, 2)) + tu('INMRECFM', bytes.fromhex('0001')))
     return [r01, r02a, r02b, r03, e('INMR06')]
 
-def from_dir(path, opts, cpenc):
-    lrecl, blksize = int(opts['LRECL']), int(opts['BLKSIZE'])
-    recfm = {'F': 0x80, 'FB': 0x90}.get(opts['RECFM'].upper())
-    if recfm is None or blksize % lrecl or blksize > 32760:
-        sys.exit('xmiwrite: RECFM= must be F or FB, and BLKSIZE= a multiple of LRECL= up to 32760')
-    if recfm == 0x80:
-        blksize = lrecl
-    members, failed, seen = [], 0, set()
-    for fn in sorted(os.listdir(path)):
-        if fn[-4:] not in ('.txt', '.bin') or fn == '$DIRLIST.txt':
-            continue
+def read_dir(path, lrecl, cpenc, stats):
+    """Members of a directory: [(name8, [records], user data)], failures.
+    User data None asks unload() for ISPF statistics; b'' is none."""
+    ud = None if stats else b''
+    members, failed = [], 0
+    fns = [fn for fn in sorted(os.listdir(path))
+           if fn[-4:] in ('.txt', '.bin') and fn != '$DIRLIST.txt']
+    stems = [fn[:-4] for fn in fns]
+    both = {s for s in stems if stems.count(s) > 1}
+    for s in sorted(both):
+        print(f'xmiwrite: member {s} not written: both {s}.txt and '
+              f'{s}.bin exist', file=sys.stderr)
+        failed += 1
+    for fn in fns:
         name = fn[:-4]
         why = None
-        if name in seen:
-            print(f'xmiwrite: member {name} not written: both {name}.txt and '
-                  f'{name}.bin exist', file=sys.stderr)
-            failed += 1
+        if name in both:
             continue
-        seen.add(name)
         try:
             ename = enc(name, cpenc)
         except KeyError:
@@ -254,11 +276,60 @@ def from_dir(path, opts, cpenc):
             print(f'xmiwrite: member {name} not written: {why}', file=sys.stderr)
             failed += 1
             continue
-        members.append((ename.ljust(8, enc(' ', cpenc)), recs))
+        members.append((ename.ljust(8, enc(' ', cpenc)), recs, ud))
+    return members, failed
+
+def from_dir(path, opts, cpenc):
+    lrecl, blksize = int(opts['LRECL']), int(opts['BLKSIZE'])
+    recfm = {'F': 0x80, 'FB': 0x90}.get(opts['RECFM'].upper())
+    if recfm is None or blksize % lrecl or blksize > 32760:
+        sys.exit('xmiwrite: RECFM= must be F or FB, and BLKSIZE= a multiple of LRECL= up to 32760')
+    if recfm == 0x80:
+        blksize = lrecl
+    members, failed = read_dir(path, lrecl, cpenc, opts['STATS'].upper() != 'NO')
     members.sort(key=lambda m: m[0])
     userid = enc(opts['ID'].upper()[:8], cpenc).ljust(10, enc(' ', cpenc))   # 8 + 2 blanks
     recs, ndir = unload(members, recfm, lrecl, blksize, userid)
     return recs, dict(recfm=recfm, lrecl=lrecl, blksize=blksize, dir=ndir), failed
+
+def tape_members(recs, r1):
+    """The members of an F/FB unload: [(name8, [records], user data)]."""
+    ext = X.extents(recs[1])
+    blocks = X.blocks_of(recs[r1['hdrs']:])
+    ents, k = X.directory(blocks, '\0' * 256)
+    tc = r1['trkcyl']
+
+    def ttr_of(h):                                 # as in xmiread's do_pds
+        m = h[1]
+        cc, hh = struct.unpack('>HH', h[4:8])
+        scc, shh, _ = ext[m]
+        trk = sum(e[2] for e in ext[:m]) + (cc * tc + hh) - (scc * tc + shh)
+        return (trk << 8) | h[8]
+
+    if any(e['alias'] or e['notes'] for e in ents):
+        sys.exit('xmiwrite: ADD= needs an unload with no aliases or notes')
+    byttr = {e['ttr']: e for e in ents}
+    data = blocks[k:]
+    # skip the EOF after the directory, but not an empty member's EOF
+    while data and len(data[0][2]) == 0 and ttr_of(data[0][0]) not in byttr:
+        data = data[1:]
+    L = r1['lrecl']
+    out, cur = [], None
+    for h, _, d in data:
+        if cur is None:
+            cur = [ttr_of(h), []]
+        if len(d) == 0:
+            e = byttr.get(cur[0])
+            if e is None:
+                sys.exit(f'xmiwrite: the member at TTR {cur[0]:06X} is not in the directory')
+            recs_m = [b[i:i + L] for b in cur[1] for i in range(0, len(b), L)]
+            out.append((e['ebcdic'], recs_m, e['ud']))
+            cur = None
+        else:
+            cur[1].append(d)
+    if len(out) != len(ents):
+        sys.exit(f'xmiwrite: the directory has {len(ents)} entries, the unload {len(out)} members')
+    return out
 
 def from_tape(path, opts, cp):
     data = open(path, 'rb').read()
@@ -273,13 +344,34 @@ def from_tape(path, opts, cp):
     r1 = X.copyr1(recs[0]) if recs else None
     if not r1:
         sys.exit(f'xmiwrite: tape file {n} is not an IEBCOPY unload')
+    if opts['ADD']:
+        if r1['recfm'] & 0xC0 != 0x80 or r1['keyl']:
+            sys.exit('xmiwrite: ADD= needs a tape unload with RECFM F or FB and no keys')
+        cpenc = {ch: i for i, ch in enumerate(cp) if ch != '�'}
+        members = tape_members(recs, r1)
+        added, failed = read_dir(opts['ADD'], r1['lrecl'], cpenc,
+                                 opts['STATS'].upper() != 'NO')
+        have = {m[0] for m in members}
+        for m in added:
+            if m[0] in have:
+                print(f"xmiwrite: member {X.decode(m[0], cp).rstrip(' ')} not written: "
+                      'the unload already has it', file=sys.stderr)
+                failed += 1
+            else:
+                members.append(m)
+        members.sort(key=lambda m: m[0])
+        userid = enc(opts['ID'].upper()[:8], cpenc).ljust(10, enc(' ', cpenc))
+        blksize = r1['blksize'] if r1['recfm'] & 0x10 else r1['lrecl']
+        recs, ndir = unload(members, r1['recfm'], r1['lrecl'], blksize, userid)
+        return recs, dict(recfm=r1['recfm'], lrecl=r1['lrecl'], blksize=blksize,
+                          dir=ndir), failed
     blks = X.blocks_of(recs[r1['hdrs']:])
     ndir = sum(1 for h, k, d in blks if len(k) == 8 and len(d) == 256)
     return recs, dict(recfm=r1['recfm'], lrecl=r1['lrecl'], blksize=r1['blksize'], dir=ndir), 0
 
 def main(argv):
-    opts = {'DSN': '', 'FILE': '', 'CP': '037', 'LRECL': '80', 'BLKSIZE': '3120',
-            'RECFM': 'FB', 'FROM': 'NODE.USER', 'TO': 'NODE.USER', 'ID': ''}
+    opts = {'DSN': '', 'FILE': '', 'ADD': '', 'STATS': 'YES', 'CP': '037',
+            'LRECL': '80', 'BLKSIZE': '3120', 'RECFM': 'FB', 'FROM': 'NODE.USER', 'TO': 'NODE.USER', 'ID': ''}
     pos = []
     for a in argv:
         k, eq, v = a.partition('=')
