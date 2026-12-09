@@ -89,10 +89,10 @@ Commands that change case: `CML` camel case (`my_Var_Name`) and `SNK`
 snake case (all lower) change each identifier on its own; `SNT`
 sentence case (`My_var_name`) changes all the words of a sentence,
 capitalizing the first; `TTL` title case (`My_Var_Name`) capitalizes
-every word of a sentence except small words (a, the, of ...). From the
-command line with a target
+as the MLA Handbook does for titles, with small words (a, the, of,
+with ...) in lower case inside a title. From the command line with a target
 (THE and XEDIT, within the zone; in THE, `CML BLOCK` changes the
-highlighted text) or with labels and columns (ISPF, e.g.
+highlighted text) or with labels and columns (ISPF, e.g.,
 `CML .F .L 10 40`), and as prefix or line commands (`CML5`,
 `CMLL` ... `CMLL`). Separate commands change the format of
 identifiers, adding or removing underscores: `CAMEL` (`myVarName`) and
