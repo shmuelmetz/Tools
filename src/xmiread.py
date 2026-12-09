@@ -40,7 +40,10 @@ Output
                 are removed from F records and kept in V records.  ASA
                 control (RECFM A) stays as the first character; machine
                 control (RECFM M) is written as two hex digits and a blank.
-  NAME.bin      a RECFM=U member (raw blocks), or any member with BIN=YES.
+  NAME.txt and  a RECFM=U member in WYLBUR edit format: the text, and its
+  NAME.wylnum   WYLBUR line numbers (iiii.fff), one a line.
+  NAME.bin      any other RECFM=U member, a load module (raw blocks), or
+                any member with BIN=YES.
   $DIRLIST.txt  the data set attributes and every directory entry: SPF
                 statistics, IEBUPDTX SSI and TIMES data, other user data in
                 hex, and aliases with their main member.
@@ -185,6 +188,9 @@ Record layouts.  Offsets are from 0, in bytes, in hex where marked X.
 import codecs, datetime, os, struct, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from toolutil import split_options                  # noqa: E402
+import wylbur as W                                  # noqa: E402
 # Lines end with the platform's line end, written explicitly (newline=''),
 # so that a record holding an EBCDIC LF or CR byte is written as it is --
 # the same bytes ooRexx LINEOUT writes.
@@ -200,8 +206,18 @@ CPDIR = os.path.join(HERE, 'xmiread-codepages')
 #     fallback; |1 lines map Unicode to EBCDIC only and are skipped)
 # Bytes the table does not define decode to U+FFFD.
 
+class XmireadError(Exception):
+    """Raised by load_codepage when it finds no table for CP=; str(e) is
+
+        no code page table for CP=spec (looked for path, path)
+
+    The command prints it after 'xmiread: ' and ends with return code 1.
+    Files that cannot be read or written raise OSError, passed through."""
+
+
 def load_codepage(spec):
-    """Return a 256-character decoding string for CP=spec."""
+    """Return a 256-character decoding string for CP=spec.  Raises
+    XmireadError if there is no table."""
     if any(ch in spec for ch in '/\\.'):
         paths = [spec]
     else:
@@ -211,7 +227,7 @@ def load_codepage(spec):
         paths = [os.path.join(CPDIR, f'cp{n}.txt'), os.path.join(CPDIR, f'cp{n}.ucm')]
     path = next((p for p in paths if os.path.exists(p)), None)
     if path is None:
-        sys.exit(f'xmiread: no code page table for CP={spec} (looked for {", ".join(paths)})')
+        raise XmireadError(f'no code page table for CP={spec} (looked for {", ".join(paths)})')
     table = ['\ufffd'] * 256
     for ln in open(path, encoding='utf-8', errors='replace'):
         w = ln.split()
@@ -631,15 +647,17 @@ def file_name(name):
     """None if the member name can be a file name as it is; else why not."""
     if not name:
         return 'the name is blank'
-    for ch in name:
+    for i, ch in enumerate(name, 1):
         if ch == '\ufffd':
-            return 'the code page has no character for a byte of the name'
+            return f'the code page has no character for byte {i} of the name'
         if ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F:
             return f'it holds the control character U+{ord(ch):04X}'
         if ch in BADCH:
             return f'it holds {ch}, which a file name here cannot'
-    if WINDOWS and (name.endswith('.') or aupper(name.split('.')[0]) in DEVICES):
-        return 'Windows reserves that file name'
+    if WINDOWS and name.endswith('.'):
+        return 'it ends in ., which Windows drops from a file name'
+    if WINDOWS and aupper(name.split('.')[0]) in DEVICES:
+        return f"Windows reserves the file name {name.split('.')[0]}"
     return None
 
 # ------------------------------------------------------------ PDS
@@ -715,7 +733,10 @@ def do_pds(recs, outdir, cp, binary, seq):
             continue
         taken[fold(name)] = 'member ' + name
         fn = os.path.join(outdir, name)
-        if is_u:
+        w = None if binary or not is_u else W.text(blks, (main['ud'], main['notes']))
+        if w:
+            W.write(fn, w, lambda t: decode(t, cp))
+        elif is_u:
             with open(fn + '.bin', 'wb') as f:
                 for b in blks:
                     f.write(b)
@@ -768,7 +789,10 @@ def seq_r1(attrs):
 
 def do_seq(r1, recs, outdir, cp, binary, seq):
     os.makedirs(outdir, exist_ok=True)
-    if binary:
+    w = None if binary or r1['recfm'] & 0xC0 != 0xC0 else W.text(recs)
+    if w:
+        W.write(os.path.join(outdir, 'SEQ'), w, lambda t: decode(t, cp))
+    elif binary:
         with open(os.path.join(outdir, 'SEQ.bin'), 'wb') as f:
             for r in recs:
                 f.write(r)
@@ -776,36 +800,42 @@ def do_seq(r1, recs, outdir, cp, binary, seq):
         write_text(os.path.join(outdir, 'SEQ.txt'), recs, r1, cp, seq)
     print(f"{outdir}: sequential, {len(recs)} records")
 
-# ------------------------------------------------------------ main
-def main(argv):
-    opts = {'CP': '037', 'SEQ': 'NO', 'BIN': 'NO'}
-    pos = []
-    for a in argv:
-        k, eq, v = a.partition('=')
-        if eq and k.upper() in opts:
-            opts[k.upper()] = v if k.upper() == 'CP' else v.upper()
-        else:
-            pos.append(a)
-    if len(pos) != 2 or opts['SEQ'] not in ('NO', 'YES', 'ISPF') or opts['BIN'] not in ('YES', 'NO'):
-        sys.exit(__doc__.split('\n\n')[2])
-    path, outdir = pos
-    cp = load_codepage(opts['CP'])
-    try:
-        data = open(path, 'rb').read()
-    except OSError:
-        sys.exit(f'xmiread: cannot open {path}')
+# ------------------------------------------------------------ XMIT files
+def extract(data, outdir, cp, binary, seq):
+    """An XMIT file or an AWS tape (its contents) -> files in outdir;
+    returns the number of members not written."""
     if is_aws(data):
-        sys.exit(1 if do_tape(data, outdir, cp, opts['BIN'] == 'YES',
-                              opts['SEQ']) else 0)
+        return do_tape(data, outdir, cp, binary, seq)
     fl = files(data, cp)
     failed = 0
     for n, (attrs, recs) in enumerate(fl):
         od = outdir if len(fl) == 1 else os.path.join(outdir, f'file{n + 1}')
         if recs and copyr1(recs[0]):
-            failed += do_pds(recs, od, cp, opts['BIN'] == 'YES', opts['SEQ'])
+            failed += do_pds(recs, od, cp, binary, seq)
         elif recs:
-            do_seq(seq_r1(attrs), recs, od, cp, opts['BIN'] == 'YES', opts['SEQ'])
-    sys.exit(1 if failed else 0)
+            do_seq(seq_r1(attrs), recs, od, cp, binary, seq)
+    return failed
+
+# ------------------------------------------------------------ main
+def main(argv):
+    """The command, and only a wrapper for extract."""
+    opts = {'CP': '037', 'SEQ': 'NO', 'BIN': 'NO'}
+    pos = split_options(argv, opts)
+    opts['SEQ'] = opts['SEQ'].upper()
+    opts['BIN'] = opts['BIN'].upper()
+    if len(pos) != 2 or opts['SEQ'] not in ('NO', 'YES', 'ISPF') or opts['BIN'] not in ('YES', 'NO'):
+        sys.exit(__doc__.split('\n\n')[2])
+    path, outdir = pos
+    try:
+        cp = load_codepage(opts['CP'])
+    except XmireadError as e:
+        sys.exit(f'xmiread: {e}')
+    try:
+        data = open(path, 'rb').read()
+    except OSError:
+        sys.exit(f'xmiread: cannot open {path}')
+    sys.exit(1 if extract(data, outdir, cp, opts['BIN'] == 'YES', opts['SEQ'])
+             else 0)
 
 if __name__ == '__main__':
     main(sys.argv[1:])

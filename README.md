@@ -121,8 +121,12 @@ copies their sections, so keep it in step when they change.
 ### xmiread (ooRexx and Python)
 
 Extract a TSO XMIT (NETDATA) file to a directory: a PDS unloaded by
-IEBCOPY (RECFM F, FB, FBA, FBM, V, VB, VBA, VBM at any LRECL; U members
-copied raw; VS and VBS not handled) or a sequential data set. Members
+IEBCOPY (RECFM F, FB, FBA, FBM, V, VB, VBA, VBM at any LRECL; U, below;
+VS and VBS not handled) or a sequential data set. A RECFM=U member in
+WYLBUR edit format is decoded to `member.txt`, its WYLBUR line numbers
+to `member.wylnum`; a load module (told by its directory entry) or other
+RECFM=U data is copied raw to `member.bin`, as is everything with
+`BIN=YES`. Members
 are matched to directory entries by TTR. `$DIRLIST.txt` lists every
 member with its SPF statistics, aliases, and IEBUPDTX SSI and TIMES
 data. Written by Claude (Opus 5.5). The record layouts, with links to
@@ -230,14 +234,75 @@ An empty member (one with no records, only an end-of-file block) is
 kept: the end-of-file block that follows the directory is skipped only
 when its TTR is not in the directory.
 
-`xmiread.rex` can also be loaded with `::requires`; its routines are
-public, and `xmiwrite.rex` and `fdrread.rex` use them.
+Each command is only a wrapper. In ooRexx the work is done by a package
+loaded with `::requires`: `xmiread.cls` (the routine `extract`),
+`xmiwrite.cls` (`xmit`) and `fdrread.cls` (`volume` and
+`extractVolume`), and the routines they share with other tools are in
+`toolutil.cls`; their routines are public, for other programs to use.
+The packages must be in the same directory as the commands. In Python
+each program is a module whose `main` runs only when it is the command:
+`xmiread.extract`, `xmiwrite.xmit`, `fdrread.volume` and
+`fdrread.extract_volume`, with `toolutil.py`.
+
+WYLBUR edit format is in its own package, `wylbur.cls` and `wylbur.py`,
+used by all three tools: decoding, encoding, and the test for a load
+module's directory entry. Its comment gives the block layout, from
+Gerhard Postpischil's `WDCOM` and compression routines in `@SERVICE`
+(CBT Tape File 860), and the two forms of line numbers (a fullword of
+the number times 1000, or a halfword integer part and a halfword of
+thousandths). Tested on the 268 WYLBUR members of two FDR dumps: each
+decodes and encodes back to the same lines, and to the same bytes with
+WYLBUR's own block limit there (3156 bytes, BLKSIZE=3665).
+
+In Python the library routines raise an exception when they cannot go
+on, and the command catches it, prints its text and ends with return
+code 1. The text is the message without the program's name, which the
+command adds in front (`xmiread: `, `xmiwrite: ` or `fdrread: `). Files
+that cannot be read or written raise `OSError`, which is passed
+through; the xmiwrite command reports it as `xmiwrite: cannot open `*path*.
+In the texts, italic words stand for the actual values; in fdrread's,
+*name* is `volume`'s `name` argument (default `the tape`), to which the
+command passes the tape's path. *where* names the unload: `tape file `*n*` of `*path*,
+`file `*n*` of `*path* (an XMIT file with more than one file), or *path*.
+
+| Exception | Raised by | Text |
+|-----------|-----------|------|
+| `xmiread.XmireadError` | `load_codepage` | `no code page table for CP=`*spec*` (looked for `*paths*`)` |
+| `xmiwrite.XmiwriteError` | `xmit` | *src*` is not a directory, an XMIT file or an AWS tape` |
+| | | *src*` is an AWS tape, and FILE= is not given` |
+| | | `RECFM=`*x*` is not F or FB` |
+| | | `BLKSIZE=`*b*` is not a multiple of LRECL=`*l* |
+| | | `BLKSIZE=`*b*` is over 32760` |
+| | | `FILE=`*x*` is not a whole number` |
+| | | *path*` has no file `*n*`: its files are 1-`*k* |
+| | | *path*` holds no IEBCOPY unload` |
+| | | *path*` holds `*k*` unloads (files `*a*`, `*b*`), and FILE= is not given` |
+| | | *where*` is not an IEBCOPY unload` |
+| | | `ADD=: `*where*` has RECFM=`*r*`, not F, FB or U` |
+| | | `ADD=: member `*name*` in `*where*` is a load module` |
+| | | `ADD=: member `*name*` in `*where*` is not WYLBUR edit format` |
+| | | `ADD=: `*where*` has keys (KEYLEN=`*k*`)` |
+| | | `ADD=: member `*name*` in `*where*` has notes` |
+| | | `ADD=: alias `*name*` in `*where*` has TTR `*tttttt*`, and no member has that TTR` |
+| | | `the member at TTR `*tttttt*` in `*where*` is not in the directory` |
+| | | `the directory of `*where*` has `*j*` members, the unload `*m* |
+| `fdrread.FdrError` | `volume` | *name*` has no data file` |
+| | | *name*` has no track images: not an FDR dump?` |
+
+The ooRexx packages do not raise conditions, since THROW needs ooRexx
+5.3 and the installed rexx is 5.2: a routine that cannot go on writes the same message to
+`.stderr`, with the program's name in front as the Python command
+prints it, and returns `.nil`. Where Python raises `OSError`,
+`xmiwrite.cls` writes `xmiwrite: cannot open `*path* and returns `.nil`.
+`toolutil.cls`'s `writeBin` returns `.nil` if it cannot open the file.
 
 ### fdrread (ooRexx and Python)
 
 Rebuild a disk volume from an FDR full-volume dump on an AWS tape and
 extract its data sets, with a map of the volume. Data in WYLBUR edit
-format is decoded to text. Written by Claude (Opus 5.5).
+format is decoded to text, as xmiread does: `member.txt` and
+`member.wylnum`, while load modules (told by their directory entries)
+are written raw. Written by Claude (Opus 5.5).
 
 This tool rests on the work of Gerhard Postpischil ז״ל (1943-2019): the FDR
 dump format comes from his `@FDRREAD` and the WYLBUR edit format from
@@ -262,12 +327,14 @@ four (2958, 1211, 768 and 156 files).
 
 Write a TSO XMIT file of a PDS, as CBT Tape files are distributed: the
 reverse of xmiread. The source is either a directory of members as
-xmiread writes them (`member.txt` text, `member.bin` raw records) or a
-file of an AWS tape that holds an IEBCOPY unload, which is wrapped
-unchanged. Members from a directory get ISPF statistics (today's date,
+xmiread writes them (`member.txt` text, `member.bin` raw records), an
+XMIT file of a PDS, or a file of an AWS tape that holds an IEBCOPY
+unload; an unload is wrapped unchanged. Members from a directory get ISPF statistics (today's date,
 the line count, `ID=`), or none with `STATS=NO`. With `ADD=dir`, the
-members of a directory are added to the tape's unload, which is then
-rebuilt; each original member keeps its records and its directory user
+members of a directory are added to the XMIT file's or tape's unload,
+which is then rebuilt (RECFM F, FB, or U in WYLBUR edit format: each
+`member.txt` is encoded, numbered from its `member.wylnum` if there is
+one, else 1, 2, 3 ..., in blocks up to the unload's BLKSIZE); each original member keeps its records and its directory user
 data (ISPF statistics, IEBUPDTX SSI and TIMES), and empty members are
 kept. Aliases are kept too: those in a tape's unload stay with their
 members, and each `alias of MAIN` line in a directory's `$DIRLIST.txt`
@@ -278,6 +345,8 @@ the top, with xmiread's.
 rexx src/xmiwrite.rex dir out.xmi [DSN=name] [ID=userid] [CP=nnn|file]
                       [LRECL=80] [BLKSIZE=3120] [RECFM=F|FB] [STATS=YES|NO]
 rexx src/xmiwrite.rex tape.aws out.xmi FILE=n [ADD=dir] [STATS=YES|NO]
+                      [DSN=name]
+rexx src/xmiwrite.rex in.xmi out.xmi [FILE=n] [ADD=dir] [STATS=YES|NO]
                       [DSN=name]
 ```
 

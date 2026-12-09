@@ -7,8 +7,9 @@
 #
 # Written by Claude (Opus 5.5), 8 Dec 2026, for Seymour J. Metz (Shmuel).
 
-FILES := fdrread.py fdrread.rex xmiread.py xmiread.rex xmiwrite.py \
-         xmiwrite.rex xmiread-test/mktest.py xmiread-codepages/mkcp.rex \
+FILES := fdrread.py fdrread.rex fdrread.cls xmiread.py xmiread.rex \
+         xmiread.cls xmiwrite.py xmiwrite.rex xmiwrite.cls toolutil.py \
+         toolutil.cls wylbur.py wylbur.cls xmiread-test/mktest.py xmiread-codepages/mkcp.rex \
          $(sort $(wildcard xmiread-codepages/cp*.txt))
 VERSION := $(patsubst TAPETOOLS-%,%,$(shell git describe --tags --match 'TAPETOOLS-*' --always 2>/dev/null))
 STAGE := out/stage
