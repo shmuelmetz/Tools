@@ -25,7 +25,7 @@ Regina.
 ## Use
 
 You make each prefix command known to the editor with
-`SET PREFIX SYNONYM`, normally from a profile for the file type, e.g.
+`SET PREFIX SYNONYM`, normally from a profile for the file type, e.g.,
 `SET PREFIX SYNONYM DO PFXREXX`. The command inserts a template for a
 control structure, sets the cursor and indentation from the line above,
 and sets commands pending on the body lines: when you complete a body

@@ -139,8 +139,8 @@ What a definition supplies:
 
 - **Commands:**
   - names, the minimum abbreviation (which gives the
-    documentation's case convention, e.g. `SELect`), extra synonyms
-    (`OTHER`, `OTHRW`), and the operands accepted (e.g. HLASM `IF`
+    documentation's case convention, e.g., `SELect`), extra synonyms
+    (`OTHER`, `OTHRW`), and the operands accepted (e.g., HLASM `IF`
     condition codes, the `DO` variants).
 - **Template rows:**
   - the pending command, and the indentation in named units (`DO`,
@@ -151,9 +151,9 @@ What a definition supplies:
     unchanged: a REXX `otherwise do`, its body and its `end`, or an HLASM
     ELSE with its body.
 - **Context rules:**
-  - which keywords on the previous line add indentation, e.g. a line
+  - which keywords on the previous line add indentation, e.g., a line
     starting `DO` adds `Indent_DO`;
-  - which commands remove it again, e.g. ELSE and ELSEIF go back by
+  - which commands remove it again, e.g., ELSE and ELSEIF go back by
     `Indent_IF`, OTHRWISE by `Indent_WHEN`, ORELSE by `Indent_SEARCH`.
 
   These are the rules that today are hand-written `select` blocks, and
