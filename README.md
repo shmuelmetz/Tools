@@ -394,6 +394,23 @@ Acrobat on Windows. The ooRexx version needs ooRexx 5.3 or later (CATCH
 and THROW). The full description is in the comment at the top of each
 version.
 
+### CBT Tape submissions (`cbt/`, ooRexx)
+
+`cbt/GNUmakefile` builds each package's CBT Tape submission with the
+same structure as the CBT Tape's other files: a PDS of 80-byte records,
+archived as an XMIT file. The PDS holds an `@FILENNN` member describing
+the package, a `$README`, a `$LICENSE`, and the released zips folded into
+FB-80 members, which you download in binary to get the zip back. The
+CBT Tape's own File 001 describes that convention. `make TAPETOOLS` and
+`make EDITMACROS` write `out/<name>.XMI` and `out/<name>-@FILENNN.txt`.
+`make install` copies them to the directory named by the environment
+variable `CBTDIR`. The descriptions are `cbt/TAPETOOLS.txt` and
+`cbt/EDITMACROS.txt`; `cbt/cbtfile.cls` gives their format. In the
+readme and license members, the name forms that EBCDIC cannot hold are
+replaced, and lines over 80 columns are wrapped. Each submission is
+built from the released zips, and from the readmes and license as they
+were at the release tags. Written by Claude (Opus 5.5).
+
 ## Techniques
 
 Papers on programming techniques, in TeX (build with `xelatex`, twice).

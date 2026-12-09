@@ -1,0 +1,54 @@
+H|is from Seymour J. Metz (Shmuel) and contains
+|tools for reading old tapes and XMIT files on a PC,
+|and for writing XMIT files there: xmiread, xmiwrite
+|and fdrread, each in ooRexx and in Python.  Written
+|by Claude (Opus 5.5).
+|
+|email:      smetz3@gmu.edu
+|home page:  http://mason.gmu.edu/~smetz3
+|
+-
+|
+Description:
+|
+xmiread extracts a TSO XMIT (NETDATA) file to a
+directory: a PDS unloaded by IEBCOPY (RECFM F, FB, V,
+VB, with or without A or M; U: WYLBUR edit format
+decoded, load modules raw) or a
+sequential data set.  $DIRLIST.txt lists each member
+with its ISPF statistics, aliases, and IEBUPDTX SSI
+and TIMES.  It also reads an AWS virtual tape (the
+format Hercules uses), with its labels, one directory
+per tape file.  26 EBCDIC code pages are included.
+|
+xmiwrite writes an XMIT file of a PDS, as CBT Tape
+files are distributed, from a directory of members or
+from an IEBCOPY unload on an AWS tape.  With ADD= it
+adds members to the unload of a tape or an XMIT file,
+keeping the original members' directory data, and
+into a WYLBUR edit format PDS it encodes them.
+|
+fdrread rebuilds a disk volume from an FDR full-volume
+dump on an AWS tape and extracts its data sets, with a
+map of the volume; WYLBUR edit format is decoded.
+fdrread rests on the work of Gerhard Postpischil z"l
+(1943-2019): the FDR dump format comes from his
+@FDRREAD and the WYLBUR edit format from his WDCOM
+routine in @SERVICE, both in File 860.  In memoriam:
+https://edp.org/GerhardPostpischil/
+|
+The ooRexx and Python versions of each tool give
+identical output.  They need ooRexx 5.0 or later
+(with RexxUtil) or Python 3.  Member $README has the
+usage and test notes, $LICENSE the MIT license, and
+member TAPEZIP is TAPETOOLS-1.1.zip folded as FB-80:
+download it in binary as a .zip.  XMIT files from
+xmiwrite have not yet been tested with TSO RECEIVE.
+|
+Why it is of interest:
+|
+For the retro-computing community and anybody with
+old tapes: data from AWS tape images and XMIT files
+can be read, and XMIT files built, on a PC with no
+MVS system at hand.
+|

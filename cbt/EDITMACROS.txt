@@ -1,0 +1,59 @@
+H|is from Seymour J. Metz (Shmuel) and contains
+|two sets of editor macros in REXX: PrefixMacros, for
+|THE and for XEDIT under CMS, and CaseMacros, for THE,
+|XEDIT and ISPF EDIT.
+|
+|email:      smetz3@gmu.edu
+|home page:  http://mason.gmu.edu/~smetz3
+|
+-
+|
+Description:
+|
+PrefixMacros are prefix commands that insert
+prettyprinted control structures, with automatic
+adjustment of indentation level and cursor, and set
+commands pending on the body lines, so that you can
+key in a whole structure with one Enter.
+There are macros for REXX, ooRexx, NetRexx, PL/I, the
+HLASM Toolkit structured macros, Waterloo GML and the
+DCF GML Starter Set.  He wrote the XEDIT macros
+for REXX, assembler structured programming macros and
+GML by hand at Logicon, under VM/SP HPO V6; Claude
+Opus 5.5 wrote the ooRexx, NetRexx and PL/I macros,
+updated the assembler prefix macro for the HLASM
+Toolkit structured programming macros, and extended
+the REXX and GML macros.
+The package has the THE and XEDIT macros, the THE
+setup files, and the documentation (PDF and ODT, with
+slides).
+|
+CaseMacros change case and format.  CML camel case
+(my_Var_Name) and SNK snake case (all lower) change
+each identifier on its own; SNT sentence case changes
+all the words of a sentence, capitalizing the first
+(My_var_name), and TTL title case capitalizes titles
+as the MLA Handbook does, with small words (a, the,
+of, with ...) in lower case inside a title, so that
+"the end of the war" becomes "The End of the War".
+CAMEL (myVarName) and SNAKE (my_var_name) change the
+format of each identifier, adding or removing
+underscores.  All of them work from the command line
+or as prefix or line commands.
+Claude (Opus 5.5) wrote them and tested them under
+THE.  Nobody has yet run the XEDIT macros under z/VM
+or the ISPF macros on z/OS.
+|
+The two sets are in PrefixMacros-1.1.1.zip and
+CaseMacros-1.1.zip, folded as FB-80 in members PFXZIP
+and CASEZIP: download them in binary as .zip files.
+Their READMEs are members $PREFIX and $CASE, and
+$LICENSE is the MIT license.
+|
+Why it is of interest:
+|
+For anybody who edits source under XEDIT or THE (and,
+for the case commands, ISPF EDIT): structured input
+of control structures, and case and format changes
+to identifiers, as editor commands.
+|
