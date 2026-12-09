@@ -159,7 +159,9 @@ the line count, `ID=`), or none with `STATS=NO`. With `ADD=dir`, the
 members of a directory are added to the tape's unload, which is then
 rebuilt; each original member keeps its records and its directory user
 data (ISPF statistics, IEBUPDTX SSI and TIMES), and empty members are
-kept. Written by Claude (Opus 5.5); the layouts are in the comments at
+kept. Aliases are kept too: those in a tape's unload stay with their
+members, and each `alias of MAIN` line in a directory's `$DIRLIST.txt`
+(as xmiread writes it) makes an alias of member MAIN. Written by Claude (Opus 5.5); the layouts are in the comments at
 the top, with xmiread's.
 
 ```
@@ -174,7 +176,9 @@ write the same bytes apart from time stamps (INMFTIME and today's ISPF
 statistics); this was checked on directory input, `STATS=NO`, a tape
 file wrapped and with `ADD=` (an empty `ADD=` directory included), and
 on edge cases (CR, LF and NEL in lines, non-ASCII and over-long names,
-a member as both `.txt` and `.bin`, an empty member) and error messages.
+a member as both `.txt` and `.bin`, an empty member), aliases (from
+`$DIRLIST.txt`, and an unload's aliases kept through `ADD=`) and error
+messages.
 
 Tested by reading its output back with xmiread: the 44 FB 80 libraries
 on three tapes from 1977-1983, and 54 of the 60 from two FDR dumps,

@@ -15,7 +15,10 @@ usage: python xmiwrite.py source out.xmi [DSN=name] [FILE=n] [ADD=dir]
             them: member.txt is a text member (one line per record),
             member.bin a member of raw records (xmiread BIN=YES), for
             members such as object decks that hold bytes a text line
-            cannot (CR, LF); $DIRLIST.txt and any other file are skipped.
+            cannot (CR, LF).  In $DIRLIST.txt, each line that ends
+            "alias of MAIN" (as xmiread writes them) makes the name it
+            starts with an alias of member MAIN, with MAIN's directory
+            user data; its other lines, and any other file, are skipped.
             Each line is encoded with CP= and padded with blanks to
             LRECL; a line too long, or with a character the code page
             lacks, is reported and the member is not written.  Each
@@ -30,8 +33,10 @@ usage: python xmiwrite.py source out.xmi [DSN=name] [FILE=n] [ADD=dir]
           each original member's records and directory user data (ISPF
           statistics, IEBUPDTX SSI and TIMES ...) as they were; the added
           members get statistics as above, or none with STATS=NO.  The
-          tape's RECFM must be F or FB, with no aliases or notes; an added
-          member whose name is already in the unload is not written.
+          tape's RECFM must be F or FB, with no notes.  The unload's
+          aliases are kept, pointing to their members; the directory's
+          $DIRLIST.txt can add more, as above.  An added member whose
+          name is already in the unload is not written.
   DSN=    the data set name recorded in the file (INMDSNAM); RECEIVE
           offers it as the default name.  Default: the source's name.
   FROM=, TO=  origin and destination node.user (INMR01); default
@@ -140,9 +145,11 @@ def pdate(d):
     c = 1 if d.year >= 2000 else 0
     return bytes.fromhex(f'0{c}{d.year % 100:02d}{d.timetuple().tm_yday:03d}F')
 
-def unload(members, recfm, lrecl, blksize, userid):
+def unload(members, recfm, lrecl, blksize, userid, aliases=()):
     """IEBCOPY unload records for [(name8, [records], user data)], sorted.
-    User data None means ISPF statistics made now (layout B)."""
+    User data None means ISPF statistics made now (layout B).  aliases:
+    [(alias8, main8, user data)], each main one of the members; user
+    data None means the main member's."""
     now = datetime.datetime.now()
     trk = Track()
     def stats(n):
@@ -150,10 +157,16 @@ def unload(members, recfm, lrecl, blksize, userid):
                 + bytes.fromhex(f'{now.hour:02d}{now.minute:02d}')
                 + struct.pack('>HHH', min(n, 65535), min(n, 65535), 0) + userid)
     uds = [stats(len(recs)) if ud is None else ud for _, recs, ud in members]
+    mud = {m[0]: ud for m, ud in zip(members, uds)}
+    # the directory: members and aliases in name order; an alias entry
+    # has the X'80' bit and its main member's TTR
+    entries = sorted([(m[0], None, ud) for m, ud in zip(members, uds)]
+                     + [(a, m, mud[m] if ud is None else ud) for a, m, ud in aliases],
+                     key=lambda e: e[0])
     # directory blocks hold up to 254 bytes of entries (12 + user data
     # each), the end entry included; the sizes do not depend on the TTRs
     groups, cur, used = [], [], 0
-    for i, ud in enumerate(uds + [b'']):
+    for i, ud in enumerate([e[2] for e in entries] + [b'']):
         size = 12 + len(ud)
         if used + size > 254:
             groups.append(cur)
@@ -164,8 +177,8 @@ def unload(members, recfm, lrecl, blksize, userid):
     ndir = len(groups)
     dir_addr = [trk.place(8, 256) for _ in range(ndir)]
     data = []
-    ents = []
-    for (name, recs, _), ud in zip(members, uds):
+    ttrs = {}
+    for name, recs, _ in members:
         first = None
         for i in range(0, max(len(recs), 1), blksize // lrecl):
             blk = b''.join(recs[i:i + blksize // lrecl])
@@ -177,7 +190,10 @@ def unload(members, recfm, lrecl, blksize, userid):
         cc, hh, r, ttr = trk.place(0, 0)
         first = first if first is not None else ttr
         data.append(struct.pack('>BBHHHBBH', 0, 0, 0, cc, hh, r, 0, 0))
-        ents.append(name + num(first, 3) + bytes([len(ud) // 2]) + ud)
+        ttrs[name] = first
+    ents = [name + num(ttrs[main or name], 3)
+            + bytes([(0x80 if main else 0) | len(ud) // 2]) + ud
+            for name, main, ud in entries]
     ents.append(b'\xff' * 8 + bytes(4))            # a full entry, as IEBCOPY writes
     # directory blocks: key = last name in the block
     dblocks = []
@@ -279,7 +295,60 @@ def read_dir(path, lrecl, cpenc, stats):
         members.append((ename.ljust(8, enc(' ', cpenc)), recs, ud))
     return members, failed
 
-def from_dir(path, opts, cpenc):
+def read_aliases(path, cpenc):
+    """The aliases in a directory's $DIRLIST.txt, as xmiread writes it:
+    each line that ends "  alias of MAIN" makes its first word an alias
+    of MAIN.  [(alias8, main8, None)], failures."""
+    fn = os.path.join(path, '$DIRLIST.txt')
+    if not os.path.isfile(fn):
+        return [], 0
+    out, failed = [], 0
+    blank = enc(' ', cpenc)
+    with open(fn, encoding='utf-8') as f:
+        for ln in f:
+            ln = ln.rstrip('\r\n')
+            if '  alias of ' not in ln or not ln.split():
+                continue
+            name = ln.split()[0]
+            main = ln.rsplit('  alias of ', 1)[1].strip()
+            try:
+                ea, em = enc(name, cpenc), enc(main, cpenc)
+            except KeyError:
+                print(f'xmiwrite: alias {name} not written: a name has a character '
+                      'the code page lacks', file=sys.stderr)
+                failed += 1
+                continue
+            if main == '?' or not 1 <= len(ea) <= 8 or not 1 <= len(em) <= 8:
+                print(f'xmiwrite: alias {name} not written: its member is not known'
+                      if main == '?' else
+                      f'xmiwrite: alias {name} not written: a name is not 1-8 characters',
+                      file=sys.stderr)
+                failed += 1
+                continue
+            out.append((ea.ljust(8, blank), em.ljust(8, blank), None))
+    return out, failed
+
+def check_aliases(aliases, members, cp):
+    """The aliases whose main member is written and whose name is not a
+    member's or another alias's; failures."""
+    names = {m[0] for m in members}
+    out, failed, seen = [], 0, set()
+    show = lambda b: X.decode(b, cp).rstrip(' ')
+    for a, m, ud in aliases:
+        why = None
+        if m not in names:
+            why = f'its member {show(m)} is not written'
+        elif a in names or a in seen:
+            why = 'a member or alias has its name'
+        if why:
+            print(f'xmiwrite: alias {show(a)} not written: {why}', file=sys.stderr)
+            failed += 1
+            continue
+        seen.add(a)
+        out.append((a, m, ud))
+    return out, failed
+
+def from_dir(path, opts, cpenc, cp):
     lrecl, blksize = int(opts['LRECL']), int(opts['BLKSIZE'])
     recfm = {'F': 0x80, 'FB': 0x90}.get(opts['RECFM'].upper())
     if recfm is None or blksize % lrecl or blksize > 32760:
@@ -288,12 +357,16 @@ def from_dir(path, opts, cpenc):
         blksize = lrecl
     members, failed = read_dir(path, lrecl, cpenc, opts['STATS'].upper() != 'NO')
     members.sort(key=lambda m: m[0])
+    aliases, f1 = read_aliases(path, cpenc)
+    aliases, f2 = check_aliases(aliases, members, cp)
+    failed += f1 + f2
     userid = enc(opts['ID'].upper()[:8], cpenc).ljust(10, enc(' ', cpenc))   # 8 + 2 blanks
-    recs, ndir = unload(members, recfm, lrecl, blksize, userid)
+    recs, ndir = unload(members, recfm, lrecl, blksize, userid, aliases)
     return recs, dict(recfm=recfm, lrecl=lrecl, blksize=blksize, dir=ndir), failed
 
 def tape_members(recs, r1):
-    """The members of an F/FB unload: [(name8, [records], user data)]."""
+    """The members of an F/FB unload: [(name8, [records], user data)],
+    and its aliases: [(alias8, main8, user data)]."""
     ext = X.extents(recs[1])
     blocks = X.blocks_of(recs[r1['hdrs']:])
     ents, k = X.directory(blocks, '\0' * 256)
@@ -306,9 +379,16 @@ def tape_members(recs, r1):
         trk = sum(e[2] for e in ext[:m]) + (cc * tc + hh) - (scc * tc + shh)
         return (trk << 8) | h[8]
 
-    if any(e['alias'] or e['notes'] for e in ents):
-        sys.exit('xmiwrite: ADD= needs an unload with no aliases or notes')
-    byttr = {e['ttr']: e for e in ents}
+    if any(e['notes'] for e in ents):
+        sys.exit('xmiwrite: ADD= needs an unload with no notes')
+    byttr = {e['ttr']: e for e in ents if not e['alias']}
+    aliases = []
+    for e in ents:
+        if e['alias']:
+            if e['ttr'] not in byttr:
+                sys.exit(f"xmiwrite: ADD= cannot keep alias X'{e['ebcdic'].hex().upper()}': "
+                         'no member has its TTR')
+            aliases.append((e['ebcdic'], byttr[e['ttr']]['ebcdic'], e['ud']))
     data = blocks[k:]
     # skip the EOF after the directory, but not an empty member's EOF
     while data and len(data[0][2]) == 0 and ttr_of(data[0][0]) not in byttr:
@@ -327,9 +407,9 @@ def tape_members(recs, r1):
             cur = None
         else:
             cur[1].append(d)
-    if len(out) != len(ents):
-        sys.exit(f'xmiwrite: the directory has {len(ents)} entries, the unload {len(out)} members')
-    return out
+    if len(out) != len(byttr):
+        sys.exit(f'xmiwrite: the directory has {len(byttr)} members, the unload {len(out)}')
+    return out, aliases
 
 def from_tape(path, opts, cp):
     data = open(path, 'rb').read()
@@ -348,10 +428,10 @@ def from_tape(path, opts, cp):
         if r1['recfm'] & 0xC0 != 0x80 or r1['keyl']:
             sys.exit('xmiwrite: ADD= needs a tape unload with RECFM F or FB and no keys')
         cpenc = {ch: i for i, ch in enumerate(cp) if ch != '�'}
-        members = tape_members(recs, r1)
+        members, aliases = tape_members(recs, r1)
         added, failed = read_dir(opts['ADD'], r1['lrecl'], cpenc,
                                  opts['STATS'].upper() != 'NO')
-        have = {m[0] for m in members}
+        have = {m[0] for m in members} | {a[0] for a in aliases}
         for m in added:
             if m[0] in have:
                 print(f"xmiwrite: member {X.decode(m[0], cp).rstrip(' ')} not written: "
@@ -360,9 +440,12 @@ def from_tape(path, opts, cp):
             else:
                 members.append(m)
         members.sort(key=lambda m: m[0])
+        new, f1 = read_aliases(opts['ADD'], cpenc)
+        aliases, f2 = check_aliases(aliases + new, members, cp)
+        failed += f1 + f2
         userid = enc(opts['ID'].upper()[:8], cpenc).ljust(10, enc(' ', cpenc))
         blksize = r1['blksize'] if r1['recfm'] & 0x10 else r1['lrecl']
-        recs, ndir = unload(members, r1['recfm'], r1['lrecl'], blksize, userid)
+        recs, ndir = unload(members, r1['recfm'], r1['lrecl'], blksize, userid, aliases)
         return recs, dict(recfm=r1['recfm'], lrecl=r1['lrecl'], blksize=blksize,
                           dir=ndir), failed
     blks = X.blocks_of(recs[r1['hdrs']:])
@@ -385,7 +468,7 @@ def main(argv):
     cp = X.load_codepage(opts['CP'])
     cpenc = {ch: i for i, ch in enumerate(cp) if ch != '�'}
     if os.path.isdir(src):
-        recs, attrs, failed = from_dir(src, opts, cpenc)
+        recs, attrs, failed = from_dir(src, opts, cpenc, cp)
     elif opts['FILE']:
         recs, attrs, failed = from_tape(src, opts, cp)
     else:

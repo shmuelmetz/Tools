@@ -16,7 +16,10 @@ usage: rexx xmiwrite.rex source out.xmi [DSN=name] [FILE=n] [ADD=dir]
             them: member.txt is a text member (one line per record),
             member.bin a member of raw records (xmiread BIN=YES), for
             members such as object decks that hold bytes a text line
-            cannot (CR, LF); $DIRLIST.txt and any other file are skipped.
+            cannot (CR, LF).  In $DIRLIST.txt, each line that ends
+            "alias of MAIN" (as xmiread writes them) makes the name it
+            starts with an alias of member MAIN, with MAIN's directory
+            user data; its other lines, and any other file, are skipped.
             Each line is encoded with CP= and padded with blanks to
             LRECL; a line too long, or with a character the code page
             lacks, is reported and the member is not written.  Each
@@ -31,8 +34,10 @@ usage: rexx xmiwrite.rex source out.xmi [DSN=name] [FILE=n] [ADD=dir]
           original member's records and directory user data (ISPF
           statistics, IEBUPDTX SSI and TIMES ...) as they were; the added
           members get statistics as above, or none with STATS=NO.  The
-          tape's RECFM must be F or FB, with no aliases or notes; an added
-          member whose name is already in the unload is not written.
+          tape's RECFM must be F or FB, with no notes.  The unload's
+          aliases are kept, pointing to their members; the directory's
+          $DIRLIST.txt can add more, as above.  An added member whose
+          name is already in the unload is not written.
   DSN=    the data set name recorded in the file (INMDSNAM); RECEIVE
           offers it as the default name.  Default: the source's name.
   FROM=, TO=  origin and destination node.user (INMR01); default
@@ -67,7 +72,7 @@ Return code 1 if any member was not written.
   cp = loadCodepage(opts['CP'])
   if cp == .nil then exit 1
   ec = encoder(cp)
-  if SysIsFileDirectory(src) then res = fromDir(src, opts, ec)
+  if SysIsFileDirectory(src) then res = fromDir(src, opts, ec, cp)
   else if opts['FILE'] \== '' then res = fromTape(src, opts, cp, ec)
   else do
     .stderr~lineout('xmiwrite: the source must be a directory, or a tape with FILE=n')
@@ -237,9 +242,13 @@ e: return encs(arg(1)~upper, ec)
          || n~d2c(2) || n~d2c(2) || 0~d2c(2) || userid
 
 ::routine unload public       -- IEBCOPY unload records for members, an
-  use arg members, recfm, lrecl, blksize, userid    -- array of arrays
-                              -- (name8, records, user data), sorted;
-                              -- user data .nil: ISPF statistics made now
+  use arg members, recfm, lrecl, blksize, userid, aliases = (.array~new)
+                              -- array of arrays (name8, records, user
+                              -- data), sorted; user data .nil: ISPF
+                              -- statistics made now.  aliases: arrays
+                              -- (alias8, main8, user data), each main
+                              -- one of the members; user data .nil:
+                              -- the main member's
   now = .DateTime~new
   trk = .Track~new
   uds = .array~new
@@ -247,13 +256,25 @@ e: return encs(arg(1)~upper, ec)
     if m[3] == .nil then uds~append(stats(m[2]~items, now, userid))
     else uds~append(m[3])
   end
+  -- the directory: members and aliases in name order; an alias entry
+  -- has the X'80' bit and its main member's TTR
+  byname = .directory~new                -- name8 -> (main8 or .nil, ud)
+  do i = 1 to members~items
+    byname[members[i][1]] = .array~of(.nil, uds[i])
+  end
+  do a over aliases
+    ud = a[3]
+    if ud == .nil then ud = byname[a[2]][2]
+    byname[a[1]] = .array~of(a[2], ud)
+  end
+  names = byname~allIndexes~sort
   -- directory blocks hold up to 254 bytes of entries (12 + user data
   -- each), the end entry included; the sizes do not depend on the TTRs
   groups = .array~new
   cur = .array~new
   used = 0
-  do i = 1 to uds~items + 1
-    if i <= uds~items then size = 12 + uds[i]~length
+  do i = 1 to names~items + 1
+    if i <= names~items then size = 12 + byname[names[i]][2]~length
     else size = 12
     if used + size > 254 then do
       groups~append(cur); cur = .array~new; used = 0
@@ -265,7 +286,7 @@ e: return encs(arg(1)~upper, ec)
   ndir = groups~items
   do ndir; trk~place(8, 256); end
   data = .array~new
-  ents = .array~new
+  ttrs = .directory~new
   per = blksize % lrecl
   do i = 1 to members~items
     recs = members[i][2]
@@ -280,7 +301,15 @@ e: return encs(arg(1)~upper, ec)
     a = trk~place(0, 0)
     if first == .nil then first = a[4]
     data~append(hdr(a, 0))
-    ents~append(members[i][1] || first~d2c(3) || (uds[i]~length % 2)~d2c(1) || uds[i])
+    ttrs[members[i][1]] = first
+  end
+  ents = .array~new
+  do n over names
+    e = byname[n]
+    if e[1] == .nil then
+      ents~append(n || ttrs[n]~d2c(3) || (e[2]~length % 2)~d2c(1) || e[2])
+    else
+      ents~append(n || ttrs[e[1]]~d2c(3) || (128 + e[2]~length % 2)~d2c(1) || e[2])
   end
   ents~append('FF'x~copies(8) || '00000000'x)       -- a full entry, as IEBCOPY writes
   dblocks = .array~new
@@ -388,6 +417,67 @@ e: return encs(arg(1)~upper, ec)
   end
   return .array~of(members, failed)
 
+::routine readAliases public  -- the aliases in a directory's $DIRLIST.txt,
+  use arg path, ec            -- as xmiread writes it: each line that ends
+                              -- "  alias of MAIN" makes its first word an
+                              -- alias of MAIN.  .array~of(aliases, failures),
+                              -- each alias .array~of(alias8, main8, .nil)
+  out = .array~new
+  failed = 0
+  fn = path || .File~separator || '$DIRLIST.txt'
+  if \SysFileExists(fn) then return .array~of(out, 0)
+  blank = encs(' ', ec)
+  mark = '  alias of '
+  do ln over readFile(fn)~makeArray('0A'x)
+    if ln~right(1) == '0D'x then ln = ln~left(ln~length - 1)
+    p = ln~lastPos(mark)
+    if p = 0 | ln~word(1) == '' then iterate
+    name = ln~word(1)
+    main = ln~substr(p + mark~length)~strip
+    ea = encode(name, ec)[1]; em = encode(main, ec)[1]
+    if ea == .nil | em == .nil then do
+      .stderr~lineout('xmiwrite: alias' name 'not written: a name has a character the code page lacks')
+      failed = failed + 1
+      iterate
+    end
+    if main == '?' then do
+      .stderr~lineout('xmiwrite: alias' name 'not written: its member is not known')
+      failed = failed + 1
+      iterate
+    end
+    if ea~length < 1 | ea~length > 8 | em~length < 1 | em~length > 8 then do
+      .stderr~lineout('xmiwrite: alias' name 'not written: a name is not 1-8 characters')
+      failed = failed + 1
+      iterate
+    end
+    out~append(.array~of(ea~left(8, blank), em~left(8, blank), .nil))
+  end
+  return .array~of(out, failed)
+
+::routine checkAliases public -- the aliases whose main member is written and
+  use arg aliases, members, cp  -- whose name is not a member's or another
+                              -- alias's: .array~of(aliases, failures)
+  names = .set~new
+  do m over members; names~put(m[1]); end
+  seen = .set~new
+  out = .array~new
+  failed = 0
+  do a over aliases
+    why = ''
+    if \names~hasIndex(a[2]) then
+      why = 'its member' decode(a[2], cp)~strip('T', ' ') 'is not written'
+    else if names~hasIndex(a[1]) | seen~hasIndex(a[1]) then
+      why = 'a member or alias has its name'
+    if why \== '' then do
+      .stderr~lineout('xmiwrite: alias' decode(a[1], cp)~strip('T', ' ') 'not written:' why)
+      failed = failed + 1
+      iterate
+    end
+    seen~put(a[1])
+    out~append(a)
+  end
+  return .array~of(out, failed)
+
 ::routine quote public        -- a character as Python shows it: 'c'
   return "'" || arg(1) || "'"
 
@@ -400,7 +490,7 @@ e: return encs(arg(1)~upper, ec)
   return out
 
 ::routine fromDir public
-  use arg path, opts, ec
+  use arg path, opts, ec, cp
   lrecl = opts['LRECL']; blksize = opts['BLKSIZE']
   select
     when opts['RECFM']~upper == 'F' then recfm = 128
@@ -414,14 +504,19 @@ e: return encs(arg(1)~upper, ec)
   if recfm = 128 then blksize = lrecl
   res = readDir(path, lrecl, ec, opts['STATS']~upper \== 'NO')
   members = sortMembers(res[1])
+  ra = readAliases(path, ec)
+  ca = checkAliases(ra[1], members, cp)
+  failed = res[2] + ra[2] + ca[2]
   userid = encs(opts['ID']~upper~left(min(8, opts['ID']~length)), ec)~left(10, encs(' ', ec))
-  u = unload(members, recfm, lrecl, blksize, userid)
+  u = unload(members, recfm, lrecl, blksize, userid, ca[1])
   attrs = .directory~new
   attrs['RECFM'] = recfm; attrs['LRECL'] = lrecl; attrs['BLKSIZE'] = blksize; attrs['DIR'] = u[2]
-  return .array~of(u[1], attrs, res[2])
+  return .array~of(u[1], attrs, failed)
 
 ::routine tapeMembers public  -- the members of an F/FB unload: an array
-  use arg recs, r1, cp        -- of arrays (name8, records, user data)
+  use arg recs, r1, cp        -- of arrays (name8, records, user data),
+                              -- and its aliases: arrays (alias8, main8,
+                              -- user data); .array~of(members, aliases)
   ext = extents(recs[2])
   rest = .array~new
   do i = r1['HDRS'] + 1 to recs~items; rest~append(recs[i]); end
@@ -430,13 +525,24 @@ e: return encs(arg(1)~upper, ec)
   ents = res[1]; k = res[2]
   tc = r1['TRKCYL']
   do e over ents
-    if e['ALIAS'] | e['NOTES'] > 0 then do
-      .stderr~lineout('xmiwrite: ADD= needs an unload with no aliases or notes')
+    if e['NOTES'] > 0 then do
+      .stderr~lineout('xmiwrite: ADD= needs an unload with no notes')
       return .nil
     end
   end
   byttr = .directory~new
-  do e over ents; byttr[e['TTR']] = e; end
+  do e over ents
+    if \e['ALIAS'] then byttr[e['TTR']] = e
+  end
+  aliases = .array~new
+  do e over ents
+    if \e['ALIAS'] then iterate
+    if \byttr~hasIndex(e['TTR']) then do
+      .stderr~lineout("xmiwrite: ADD= cannot keep alias X'"e['EBCDIC']~c2x"': no member has its TTR")
+      return .nil
+    end
+    aliases~append(.array~of(e['EBCDIC'], byttr[e['TTR']]['EBCDIC'], e['UD']))
+  end
   -- skip the EOF after the directory, but not an empty member's EOF
   do while k <= blocks~items
     if blocks[k][3]~length \= 0 then leave
@@ -465,11 +571,11 @@ e: return encs(arg(1)~upper, ec)
     end
     else cur[2]~append(d)
   end
-  if out~items \= ents~items then do
-    .stderr~lineout('xmiwrite: the directory has' ents~items 'entries, the unload' out~items 'members')
+  if out~items \= byttr~items then do
+    .stderr~lineout('xmiwrite: the directory has' byttr~items 'members, the unload' out~items)
     return .nil
   end
-  return out
+  return .array~of(out, aliases)
 
 ::routine fromTape public
   use arg path, opts, cp, ec
@@ -503,12 +609,14 @@ e: return encs(arg(1)~upper, ec)
       .stderr~lineout('xmiwrite: ADD= needs a tape unload with RECFM F or FB and no keys')
       return .nil
     end
-    members = tapeMembers(recs, r1, cp)
-    if members == .nil then return .nil
+    tm = tapeMembers(recs, r1, cp)
+    if tm == .nil then return .nil
+    members = tm[1]; aliases = tm[2]
     res = readDir(opts['ADD'], r1['LRECL'], ec, opts['STATS']~upper \== 'NO')
     failed = res[2]
     have = .set~new
     do m over members; have~put(m[1]); end
+    do a over aliases; have~put(a[1]); end
     do m over res[1]
       if have~hasIndex(m[1]) then do
         .stderr~lineout('xmiwrite: member' decode(m[1], cp)~strip('T', ' ') 'not written: the unload already has it')
@@ -517,10 +625,14 @@ e: return encs(arg(1)~upper, ec)
       else members~append(m)
     end
     members = sortMembers(members)
+    ra = readAliases(opts['ADD'], ec)
+    do a over ra[1]; aliases~append(a); end
+    ca = checkAliases(aliases, members, cp)
+    failed = failed + ra[2] + ca[2]
     userid = encs(opts['ID']~upper~left(min(8, opts['ID']~length)), ec)~left(10, encs(' ', ec))
     if bit(r1['RECFM'], 16) then blksize = r1['BLKSIZE']
     else blksize = r1['LRECL']
-    u = unload(members, r1['RECFM'], r1['LRECL'], blksize, userid)
+    u = unload(members, r1['RECFM'], r1['LRECL'], blksize, userid, ca[1])
     attrs['BLKSIZE'] = blksize; attrs['DIR'] = u[2]
     return .array~of(u[1], attrs, failed)
   end
