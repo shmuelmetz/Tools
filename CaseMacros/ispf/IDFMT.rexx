@@ -5,6 +5,7 @@
 
    Called by the edit macros CAMEL and SNAKE:
      IDFMT format [.lab1 .lab2] [startcol [endcol]]
+     IDFMT format LINES first last   (from a line command)
    format: CAMEL  camelCase    my_var_name -> myVarName
            SNAKE  snake_case   myVarName   -> my_var_name
    Unlike CML, SNK and SNT, which change case only, these add or
@@ -44,10 +45,12 @@ if Style <> 'CAMEL' & Style <> 'SNAKE' then
    call Fail 'Invalid format', ,
              'IDFMT: the format must be CAMEL or SNAKE.'
 
-/* operands: labels and columns in any order */
+/* operands: LINES first last, or labels and columns in any order */
 Labs = ''
 Cols = ''
-do
+if translate(word(Ops, 1), Upper, Lower) = 'LINES' then
+   parse var Ops . FIRST LAST .
+else do
    do n = 1 to words(Ops)
       Op = word(Ops, n)
       select

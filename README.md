@@ -96,8 +96,8 @@ highlighted text) or with labels and columns (ISPF, e.g.,
 `CML .F .L 10 40`), and as prefix or line commands (`CML5`,
 `CMLL` ... `CMLL`). Separate commands change the format of
 identifiers, adding or removing underscores: `CAMEL` (`myVarName`) and
-`SNAKE` (`my_var_name`), from the command line only, with the same
-operands. See `CaseMacros/README.md`.
+`SNAKE` (`my_var_name`), with the same operands and the same prefix
+and line command forms. See `CaseMacros/README.md`.
 
 ### TSO-ISPF (TSO/E REXX and ISPF, z/OS)
 

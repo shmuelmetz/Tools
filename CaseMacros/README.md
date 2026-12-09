@@ -121,9 +121,15 @@ underscores and a line can grow or shrink:
 | `SNAKE` | snake_case: words in lower case, joined by underscores | `my_var_name` | `my_var` | `my_var_name` |
 
 Words are found as for the case commands; leading and trailing
-underscores are kept. They are command-line commands only, with the
-same operands as `CML` (no prefix or line command forms); the work is
-in `IDFMT` (`src/idfmt.rex`, `ispf/IDFMT.rexx`).
+underscores are kept. They take the same operands as `CML` on the
+command line, and have the same prefix and line command forms:
+`CAMEL`, `CAMEL5`, and `CAMELL` on the first and last lines of a
+block; `SNAKE`, `SNAKE5` and `SNAKEE`. In THE and XEDIT the profile
+needs `SET PREFIX SYNONYM CAMEL CAMEL`, `SET PREFIX SYNONYM CAMELL
+CAMEL`, `SET PREFIX SYNONYM SNAKE SNAKE` and `SET PREFIX SYNONYM
+SNAKEE SNAKE`; in ISPF the line command table needs rows for `CAMEL`
+and `SNAKE`, as for `CML`. The work is in `IDFMT` (`src/idfmt.rex`,
+`ispf/IDFMT.rexx`).
 
 When a name grows or shrinks, they do what each editor's CHANGE does:
 

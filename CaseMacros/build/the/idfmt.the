@@ -3,7 +3,8 @@
    Seymour J. Metz (Shmuel).
 
    Called by the front ends CAMEL and SNAKE:
-     IDFMT format [target]
+     IDFMT format [target]             command line
+     IDFMT format PREFIX name SET line [count]   prefix area
    format: CAMEL  camelCase    my_var_name -> myVarName
            SNAKE  snake_case   myVarName   -> my_var_name
    Unlike CML, SNK and SNT, which change case only, these add or
@@ -16,6 +17,11 @@
    (MARK, or highlighting with the mouse): the zone of each line of a
    line block, the columns of a box block, and exactly the marked text
    of a stream, word or CUA block.
+
+   Prefix area (with SET PREFIX SYNONYM): CAMEL changes its line,
+   CAMELn n lines, and CAMELL on the first and last lines of a block
+   changes the block (SNAKE, SNAKEn and SNAKEE likewise), within the
+   zone.
 
    As with CHANGE: only identifiers that lie entirely within the zone
    (or the marked columns) are changed, and the rest of the line moves
@@ -50,7 +56,8 @@ Too_long = 0
 One_col = 0                         /* used only by the ISPF version */
 Failed = 0
 
-call Command_cmd
+if translate(word(Rest, 1)) = 'PREFIX' then call Prefix_cmd
+else call Command_cmd
 exit result
 
 /* Command_cmd -- CAMEL [target] */
@@ -87,6 +94,61 @@ Command_cmd:
       call Do_line L, ZONE.1, ZONE.2
       end
    return Finish()
+
+/* Prefix_cmd -- CAMEL, CAMELn or CAMELL in the prefix area */
+Prefix_cmd:
+   parse upper var Rest Pref Name Func Pline Op1 Op2 .
+   if Func = 'CLEAR' then return 0
+   if Func <> 'SET' then do
+      'COMMAND EMSG IDFMT: prefix function' Func 'is not supported'
+      return 0
+      end
+   ':'Pline 'COMMAND SET PENDING OFF'
+   ':'Home
+   Count = 1
+   if datatype(Op1, 'W') then do
+      Count = Op1
+      Op1 = Op2
+      end
+   if Op1 <> '' then return Prefix_error('Invalid operand' Op1)
+   Bname = Style || right(Style, 1)          /* CAMELL, SNAKEE */
+   select
+      when Name = Style then Block = 0
+      when Name = Bname then Block = 1
+      otherwise
+         return Prefix_error('Unknown prefix command' Name)
+      end
+   if Block then do
+      if Count <> 1 then
+         return Prefix_error('No count on a block command')
+      'COMMAND EXTRACT /PENDING BLOCK' Bname'/'
+      if rc <> 0 | PENDING.0 = 0 then do
+         /* the first of the pair waits for the second */
+         ':'Pline 'COMMAND SET PENDING BLOCK' Bname
+         ':'Home
+         return 0
+         end
+      Other = PENDING.1
+      ':'Other 'COMMAND SET PENDING OFF'
+      ':'Home
+      First = min(Pline, Other)
+      Last = max(Pline, Other)
+      end
+   else do
+      if Count < 1 then return Prefix_error('Invalid count' Count)
+      First = Pline
+      Last = min(Pline + Count - 1, SIZE.1)
+      end
+   do L = First to Last
+      call Do_line L, ZONE.1, ZONE.2
+      end
+   return Finish()
+
+Prefix_error:
+   'COMMAND EMSG IDFMT:' arg(1)
+   ':'Pline 'COMMAND SET PENDING ERROR' Name || Op1
+   ':'Home
+   return 5
 
 /* Marked_block -- THE only: CAMEL BLOCK */
 Marked_block:
