@@ -367,6 +367,33 @@ members need `.bin` input, which was tested by a BIN=YES round trip. A
 tape file wrapped with `FILE=` extracts identically to the tape itself.
 Not yet tested with TSO RECEIVE.
 
+### pdfxref (ooRexx and Python)
+
+A catalog of PDF manual libraries, both IBM indexed PDF packages and
+loose folders of PDFs. For several products and releases side by side,
+it records each PDF's file, form code (order number), title and section.
+It can search across the libraries and open a manual in a chosen viewer.
+Written by Claude (Opus 5.5).
+
+```
+rexx src/pdfxref.rex BUILD TOC|FOLDER product release dir [CAT=catdir]
+rexx src/pdfxref.rex LIST [CAT=catdir]
+rexx src/pdfxref.rex QUERY [CAT=catdir] [PROD=p] [REL=r] term ...
+rexx src/pdfxref.rex OPEN [CAT=catdir] [PROD=p] [REL=r] [VIEWER=cmd] key
+```
+
+The Python version, `src/pdfxref.py`, takes the same arguments. The
+catalog directory is `CAT=`, else the environment variable `PDFXREF`.
+`BUILD TOC` reads an IBM package's `1.READ_ME_FIRST_*_TOC.htm`. `BUILD
+FOLDER`, and any PDF the TOC does not list, takes the title and form
+code from the PDF itself, which needs Poppler's `pdfinfo` and
+`pdftotext`. `OPEN` uses `VIEWER=`, else `PDFXREF_VIEWER`, else the
+system's default for PDF files; `%f` in the viewer command stands for
+the quoted path. It has been tested with Foxit PDF Reader and Adobe
+Acrobat on Windows. The ooRexx version needs ooRexx 5.3 or later (CATCH
+and THROW). The full description is in the comment at the top of each
+version.
+
 ## Techniques
 
 Papers on programming techniques, in TeX (build with `xelatex`, twice).
