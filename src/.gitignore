@@ -1,3 +1,6 @@
 # Python bytecode (build artifact)
 __pycache__/
 *.pyc
+
+# package zips (make release)
+out/
