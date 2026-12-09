@@ -10,7 +10,7 @@ no character is added, removed or moved.
 | `CML` | camel case: first word lower, later words capitalized | `my_Var_Name` | `my_Var` | `myVarName` |
 | `SNK` | snake case: all lower | `my_var_name` | `my_var` | `myvarname` |
 | `SNT` | sentence case: first word of a sentence capitalized | `My_var_name` | `My_var` | `Myvarname` |
-| `TTL` | title case: every word capitalized, except small words | `My_Var_Name` | `My_Var` | `MyVarName` |
+| `TTL` | title case (MLA): every word capitalized, except small words inside a title | `My_Var_Name` | `My_Var` | `MyVarName` |
 
 They are not part of PrefixMacros (structured input) and follow the
 conventions of each host editor.
@@ -23,13 +23,43 @@ that follows a lower case letter or digit (`myVar`), and at the last
 capital of a run of capitals followed by a lower case letter
 (`XMLHttp` = `XML Http`). A sentence starts at the start of the text
 being changed and after `.`, `!` or `?` followed by a blank or ending
-the line.
+the line, with any closing parentheses, brackets or quotation marks
+between (`he said "stop." then` becomes `He said "stop." Then`), except after the period of a common abbreviation (al,
+approx, ca, cf, dr, e.g., fig, i.e., jr, mr, mrs, ms, sr, st, viz, vs;
+`Abbrevs` in `CASECNV`): `see fig. 3 by dr. smith` stays one sentence.
+`etc.` is not in the list: it ends a sentence unless a comma follows
+it (`pears, etc., and more`).
 
 `CML` and `SNK` change each identifier on its own; `SNT` and `TTL`
-work on all the words of a sentence. `TTL` leaves the small words
-(a, an, the, and, but, or, nor, for, as, at, by, in, of, on, to) in
-lower case except at the start of a sentence: `the end of the war`
-becomes `The End of the War`.
+work on all the words of a sentence, which can run on over several
+lines. `TTL` capitalizes as the MLA Handbook does for titles: small
+words (articles; and, but, for, nor, or, so, yet; to; prepositions
+such as of, in, with, about, between) stay in lower case, except as
+the first or last word of a title; a title also ends at a colon, so
+the word after one is capitalized. `the end of the war` becomes
+`The End of the War`, `what it is about.` becomes `What It Is About.`
+and `not changed: the art of war` becomes `Not Changed: The Art of
+War`. A small word that starts at a capital inside an identifier keeps
+its capital (`endOfFile` becomes `EndOfFile`). `e.g.` and `vs.` are
+small words (`Tools, e.g., Hammers`, `Dogs vs. Cats`), and an
+abbreviation whose parts are joined by periods takes one capital at
+most (`E.g.,`, `I.e.,`).
+
+`SNT` and `TTL` keep a word of two or more capitals as it is (`XML`,
+`IBM`), unless the identifier has no lower case letter and has an
+underscore (`MY_VAR` becomes `My_Var`), so text in all capitals does
+not change. They also keep the pronoun `I`, and write common
+initialisms in their usual spelling whatever their case: `get Json from
+the Api via ftp` becomes `Get JSON from the API via FTP`, `XMLHttpReq`
+becomes `XMLHTTPReq` (TTL) and `db2` becomes `Db2`. The list
+(`Initialisms` in `CASECNV`) holds each name as it is spelled; besides
+common computing initialisms it has z/OS control block and lock names
+(`cvt` becomes `CVT`) and JCL keywords (`disp=shr` becomes
+`DISP=SHR`). An initialism or keyword that is also an ordinary word is
+in a second list (`Exact`) and stays as it is only when typed as
+spelled there: `PUT` stays `PUT`, but the verb `put` is changed like
+any other word; likewise `US` and the pronoun `us`, `JOB` and `job`,
+and the rest of that list (AS, ID, IT, OR, SPACE, UNIT ...).
 
 As with each editor's CHANGE command, only identifiers that lie
 entirely within the columns are changed.
@@ -43,7 +73,7 @@ entirely within the columns are changed.
   marked (`MARK`, or highlighting with the mouse or keyboard in the CUA
   interface): the zone of each line of a line block, the columns of a
   box block, and exactly the marked text of a stream, word or CUA
-  block. A key can be defined for it, e.g. `DEFINE F5 CML BLOCK`.
+  block. A key can be defined for it, e.g., `DEFINE F5 CML BLOCK`.
 - Prefix area: `CML`, `CML5`, and `CMLL` on the first and last lines of
   a block (as with THE's `lcc` and `ucc`). The profile needs
   `SET PREFIX SYNONYM CML CML` and `SET PREFIX SYNONYM CMLL CML`, and
@@ -62,7 +92,7 @@ TSO/E REXX edit macros: upload `CASECNV`, `CML`, `SNK`, `SNT` and `TTL` to a
 SYSEXEC or SYSPROC library (lines stay within column 72).
 
 - Command line, as with CHANGE: `CML [.A .B] [startcol [endcol]]`,
-  e.g. `CML .F .L 10 40`; labels and columns in either order.
+  e.g., `CML .F .L 10 40`; labels and columns in either order.
   - Lines: from label `.A` to label `.B`; with no labels, the current
     line (the cursor line, or the first data line on the screen when
     the cursor is on the command line).
@@ -111,12 +141,9 @@ Upload `IDFMT`, `CAMEL` and `SNAKE` with the others for ISPF.
 
 ## Testing
 
-`TTL`: its conversion routines (the same in the ISPF version) ran
-under ooRexx; nobody has yet run `TTL` in THE.
-
-THE: the other commands were tested in CRXTHE 0.9.1 with Regina, in
-batch mode (command-line
-targets, prefix forms called as THE calls them) and with a startup
+THE: tested in CRXTHE 0.9.1 with Regina, in batch mode (command-line
+targets, prefix forms called as THE calls them) and, except for `TTL`,
+with a startup
 profile for MARK (stream, box and line blocks). The commands were not
 typed interactively, and highlighting with the mouse was not tried.
 XEDIT has not been run under z/VM, and the ISPF macros have not been
