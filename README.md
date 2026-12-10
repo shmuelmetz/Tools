@@ -380,19 +380,69 @@ rexx src/pdfxref.rex BUILD TOC|FOLDER product release dir [CAT=catdir]
 rexx src/pdfxref.rex LIST [CAT=catdir]
 rexx src/pdfxref.rex QUERY [CAT=catdir] [PROD=p] [REL=r] term ...
 rexx src/pdfxref.rex OPEN [CAT=catdir] [PROD=p] [REL=r] [VIEWER=cmd] key
+rexx src/pdfxref.rex CONTENTS [CAT=catdir] [PROD=p] [REL=r] [BROWSER=cmd]
+rexx src/pdfxref.rex SEARCH [CAT=catdir] [PROD=p] [REL=r] [MANUALS='key ...'] [WORDS='w ...'] [PHRASE='w ...'] [REGEX=pcre]
+rexx src/pdfxref.rex TRACK [CAT=catdir] url [localfile]
+rexx src/pdfxref.rex CHECK [CAT=catdir]
+rexx src/pdfxref.rex CHANGELEVEL [CAT=catdir] product release1 release2
+rexx src/pdfxref.rex CHANGETEXT [CAT=catdir] [PROD=p] [REL=r] [LINES=YES] key [key2]
 ```
 
 The Python version, `src/pdfxref.py`, takes the same arguments. The
 catalog directory is `CAT=`, else the environment variable `PDFXREF`.
-`BUILD TOC` reads an IBM package's `1.READ_ME_FIRST_*_TOC.htm`. `BUILD
+`BUILD TOC` reads an IBM package's table of contents: z/OS's
+`1.READ_ME_FIRST_*_TOC.htm` or z/VM's `1._IBM_zVM_*_Open_Me_First.html`,
+whose "Updated" month it keeps in the library's `updated` column.
+Where the table of contents gives no date, `updated` is the PDF's own
+(its ModDate, else its CreationDate); for a scan, that is when it was
+scanned. `QUERY` and `OPEN` show it.
+`CONTENTS` opens that table of contents in a browser (`BROWSER=`, else
+`PDFXREF_BROWSER`, else the system's default). Where a PDF has no
+real Title (empty, "untitled", or one word such as `HPRF480`), pdfxref
+takes the title from its first page. `BUILD` also keeps each PDF's
+text, and `SEARCH` searches it: `WORDS=` (all on one page), `PHRASE=`
+(in sequence) and `REGEX=` (PCRE2, through `pcre2.cls` or `pcre2lib.py`), ignoring case,
+within `PROD=`, `REL=` and `MANUALS=` (keys as for `OPEN`). It lists
+form, page and an excerpt of the line. `BUILD
 FOLDER`, and any PDF the TOC does not list, takes the title and form
 code from the PDF itself, which needs Poppler's `pdfinfo` and
 `pdftotext`. `OPEN` uses `VIEWER=`, else `PDFXREF_VIEWER`, else the
 system's default for PDF files; `%f` in the viewer command stands for
 the quoted path. It has been tested with Foxit PDF Reader and Adobe
-Acrobat on Windows. The ooRexx version needs ooRexx 5.3 or later (CATCH
-and THROW). The full description is in the comment at the top of each
+Acrobat on Windows. `TRACK` puts a standalone manual on a tracking
+list: IBM's URL for its PDF (with the form code in the file name) and
+your copy. `CHECK` asks IBM for headers only, so nothing is downloaded.
+It reports whether each tracked PDF is still there, whether the next
+edition is, and whether your copy has IBM's size. It uses `curl`,
+because IBM refuses Python's own HTTP client. `CHANGELEVEL` compares two
+libraries, usually two releases of a product. It lists each manual that
+was added, dropped, or has a newer or older edition. `CHANGETEXT` shows
+what changed in the text of a manual: between two manuals, or between
+the two newest editions of one. It removes running heads and feet
+before comparing, and uses Poppler's `pdftotext` and `git diff
+--no-index`, by word, or by line with `LINES=YES`. A key with `*` or `?`
+is a pattern, matched against the form code, the file name and the
+title, so `"*Assembler Services Reference*"` takes in every volume of a
+set; `OPEN` and `CHANGETEXT` accept patterns. The ooRexx version
+needs ooRexx 5.3 or later (CATCH and THROW). The full description is in the comment at the top of each
 version.
+
+### PCRE2 (ooRexx and Python)
+
+Perl-compatible regular expressions, by the PCRE2 library
+(https://www.pcre.org/). `src/pcre2.cls` gives ooRexx the classes
+`PCRE2` (a compiled pattern: `match`, `matches`, `lines`, `names`) and
+`PCRE2Match`; `src/pcre2lib.py` is the same in Python. Both take flags
+`i m s x n u` and give the same messages; ooRexx positions are 1-based,
+Python's 0-based. The ooRexx class needs the native library `rxpcre2`
+(C++, `src/rxpcre2/rxpcre2.cpp`), built by `src/rxpcre2/GNUmakefile` on
+Windows (MinGW-w64 gcc, as in MSYS2; PCRE2 is linked in) or Linux (gcc,
+the system's libpcre2-8): `make`, `make test`, `make install`. The Python
+module calls the PCRE2 library directly through ctypes, so it needs no
+compiler: set `PCRE2_LIBRARY` to the library's path, or put it where the
+system finds libraries. The ooRexx class needs ooRexx 5.0 or later. The
+full description is in the comment at the top of each file. Written by
+Claude (Opus 5.5).
 
 ### CBT Tape submissions (`cbt/`, ooRexx)
 
