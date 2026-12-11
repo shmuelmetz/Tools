@@ -34,8 +34,9 @@ As of 2026-12-09.
   install) and PCRE2_LIBRARY for Python. Shmuel's decision (2026-12-09):
   "for the time being rely on environment variables" -- no install into
   a PATH directory and no permanent PATH change for now.
-- PCRE2 announcement: drafted to oorexx-devel and pcre2-dev, offering
-  the class to either project (Claude\drafts\pcre2-oorexx-announcement-
+- PCRE2 announcement: drafted to oorexx-users (he is not on oorexx-devel
+  or pcre2-dev), offering the class to ooRexx; PCRE2 to be asked
+  separately (GitHub, no list membership needed) (Claude\drafts\pcre2-oorexx-announcement-
   2026-12-09.txt); Shmuel sends it. Awaiting replies. Not yet tried on
   the z/OS 3.2 package (414 PDFs; extraction took 2 min 48 s for z/VM's
   83).
