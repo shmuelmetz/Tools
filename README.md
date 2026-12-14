@@ -427,6 +427,50 @@ set; `OPEN` and `CHANGETEXT` accept patterns. The ooRexx version
 needs ooRexx 5.3 or later (CATCH and THROW). The full description is in the comment at the top of each
 version.
 
+### manuals (ooRexx; experimental, not tested on Linux)
+
+One shelf for the manuals on a system, wherever they came from, and the
+programs that show them. Needs ooRexx 5.3. Written by Claude (Opus 5.5).
+**Experimental: tested only on Windows 11, not on Linux.**
+
+```
+rexx src/manuals.rex LIST [SOURCE=s] [word ...]
+rexx src/manuals.rex SEARCH word ...
+rexx src/manuals.rex SHOW [SOURCE=s] [PAGE=n] [VIEWER=name] word ...
+rexx src/manuals.rex ADD TOC|FOLDER product release directory
+rexx src/manuals.rex RECORD file product release title url [form]
+rexx src/manuals.rex WHERE product [release]
+rexx src/manuals.rex CHECK
+rexx src/manuals.rex SETTINGS
+rexx src/manualsgui.rex
+```
+
+The sources are:
+
+- **Collections**: the libraries in pdfxref's catalog, with page search.
+  `ADD` is pdfxref's `BUILD`. This source alone needs `rxpcre2`.
+- **Downloads**: documents that Claude (or anybody) downloaded. `RECORD`
+  notes the file, its URL, date and size; `CHECK` reports files that are
+  gone or have changed size; `WHERE` gives the directory for a product.
+- **Packages**: PDF and HTML documents that a package manager installed:
+  pacman (Arch, and MSYS2 on Windows), dpkg (`.deb`: Debian, Ubuntu),
+  rpm (Fedora, Red Hat, SUSE), Homebrew and FreeBSD's pkg. Windows has no record of which files a program installed, so there
+  it looks in the directories that the registry's uninstall entries name.
+- **Folders**: any other directories.
+
+The settings file is text: the document root, a layout for each product
+(such as `IBM/zOS/{release}`), folders, package managers, and any number
+of named PDF viewers and web browsers as command templates with `%f`
+(file), `%p` (page) and `%u` (URL). `src/manuals.cls` documents it.
+
+`manualsgui.rex` is the same in an ooDialog window, with a dialog for
+the settings. It is a test case for ooDialog on other systems, so it
+keeps to what Tom Dyer's Qt port supports. Tested only on Windows 11
+with ooRexx 5.3.0 beta r13890, and with Foxit PDF Reader and Adobe
+Acrobat at a page. Neither the GUI nor the command has been run on
+Linux; the other package managers' output was tested only with sample
+lines (`src/manuals-test.rex`).
+
 ### PCRE2 (ooRexx and Python)
 
 Perl-compatible regular expressions, by the PCRE2 library

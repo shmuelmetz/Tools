@@ -3,6 +3,28 @@
 The authoritative record of open work in this repository (see
 Personal/docs/PERSONAL-RULES.md, "Session management").
 
+## manuals: open items
+
+Written 2026-12-14 at Shmuel's request: "create a framework for reading
+manuals as a test case for cross platform ooDialog", handling documents
+installed by the host's package manager, documents downloaded by Claude,
+indexed PDF collections, and configuration of the directory structure,
+PDF viewers and web browsers. manuals.cls has no GUI in it; a new kind
+of source or package manager is one subclass.
+
+- Documented as experimental, not tested on Linux (Shmuel, 2026-12-14).
+- **Linux**: run manualsgui.rex on Tom Dyer's Qt 6 port (branch
+  oodialog-qt6-v0.22 of github.com/animatedads/oorexx; needs Qt 6.4 and
+  an ooRexx 5.3 build), and manuals.rex with real dpkg and rpm. Not run
+  there yet (no Linux here).
+- On Windows 11 under 5.3.0 beta r13890, tested: list, page search,
+  resizing, changing and saving settings, bad input. Not tried: the two
+  Browse dialogs, and opening a web browser.
+- The tree of sections planned under pdfxref is not in it yet.
+- The "windows" package manager is a heuristic, not a file list.
+- ooRexx 5.3 is not installed here, only unpacked, so it needs the
+  unpacked directory and src\rxpcre2 on the PATH.
+
 ## pdfxref: open items
 
 As of 2026-12-09.
