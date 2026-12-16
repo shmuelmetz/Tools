@@ -18,8 +18,10 @@ of source or package manager is one subclass.
   an ooRexx 5.3 build), and manuals.rex with real dpkg and rpm. Not run
   there yet (no Linux here).
 - On Windows 11 under 5.3.0 beta r13890, tested: list, page search,
-  resizing, changing and saving settings, bad input. Not tried: the two
-  Browse dialogs, and opening a web browser.
+  resizing, changing and saving settings, bad input, Show and
+  double-click, choosing a program (fileNameDialog), opening and
+  canceling simpleFolderBrowse. Not tried: choosing a folder there, and
+  opening a web browser.
 - The tree of sections planned under pdfxref is not in it yet.
 - The "windows" package manager is a heuristic, not a file list.
 - ooRexx 5.3 is not installed here, only unpacked, so it needs the
