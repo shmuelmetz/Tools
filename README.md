@@ -23,6 +23,30 @@ Environment:
 - `WEB_ROOT` — local root of web project
 - `WEB_MASTERS` — space-separated top-level HTML entry points
 
+### mkusb (ooRexx, Windows)
+
+Build bootable install media on USB thumb drives: ArcaOS, using Arca
+Noae's own USB kit from the release archive (DFSee and `aosboot.dfs`,
+then the ISO copied to `\ARCA_ISO\ARCAINST.ISO`), and openSUSE Leap,
+whose hybrid ISO is written raw and read back to check. Run from an
+administrator console; the target disk is wiped, after checks and a typed
+confirmation. Written by Claude (Opus 5.5). Not yet tested: writing to a
+disk; only `list`, the checks of the arguments and the wait for a stick
+have been run.
+
+```
+mkusb list
+mkusb arcaos   [<disk>] <ArcaOS archive .7z>
+mkusb opensuse [<disk>] <openSUSE .iso>
+mkusb both     <ArcaOS archive .7z> <openSUSE .iso>
+```
+
+Environment:
+- `MKUSB_PROTECT` — volume labels never to overwrite
+- `MKUSB_MAXGB` — largest disk accepted, in GB (default 128)
+- `MKUSB_WORK` — work folder for the extracted ArcaOS kit
+- `SEVENZIP` — path of 7-Zip's `7z.exe`
+
 ### unobfuscate (Perl)
 
 Parse SMTP/MIME messages, decode obfuscation (QP, %xx, integer IPs),
