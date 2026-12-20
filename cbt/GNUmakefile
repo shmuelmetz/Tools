@@ -5,8 +5,9 @@
 #
 #   all        TAPETOOLS and EDITMACROS
 #   TAPETOOLS  out/TAPETOOLS.XMI from the newest TAPETOOLS-* release
-#   EDITMACROS out/EDITMACROS.XMI from the newest PrefixMacros-* and
-#              CaseMacros-* releases
+#   EDITMACROS out/EDITMACROS.XMI from the newest StructuredInput-* and
+#              CaseConversion-* releases, in the ISPF-THE-XEDIT-tools
+#              repository: a checkout beside this one, or EDITREPO
 #   install    copy out/ to the directory CBTDIR (an environment variable)
 #
 # Each submission is built from its packages' released zips (run
@@ -16,11 +17,12 @@
 # Written by Claude (Opus 5.5), 9 Dec 2026, for Seymour J. Metz (Shmuel).
 
 REXX ?= rexx
-tag = $(shell git describe --tags --abbrev=0 --match '$(1)-*' 2>/dev/null)
-ver = $(patsubst $(1)-%,%,$(call tag,$(1)))
+EDITREPO ?= ../../ISPF-THE-XEDIT-tools
+EDITSETS := $(EDITREPO)/PrefixMacros
+tag = $(shell git $(2) describe --tags --abbrev=0 --match '$(1)-*' 2>/dev/null)
 T := $(call tag,TAPETOOLS)
-P := $(call tag,PrefixMacros)
-C := $(call tag,CaseMacros)
+P := $(call tag,StructuredInput,-C $(EDITREPO))
+C := $(call tag,CaseConversion,-C $(EDITREPO))
 
 .PHONY: all TAPETOOLS EDITMACROS install clean
 all: TAPETOOLS EDITMACROS
@@ -39,15 +41,16 @@ TAPETOOLS: | out
 	$(REXX) cbtfile.rex out/TAPETOOLS-@FILENNN.txt BOX=TAPETOOLS.txt
 
 EDITMACROS: | out
-	test -f ../PrefixMacros/out/$(P).zip || { echo "no ../PrefixMacros/out/$(P).zip: run make release there at $(P)"; exit 1; }
-	test -f ../CaseMacros/out/$(C).zip || { echo "no ../CaseMacros/out/$(C).zip: run make release there at $(C)"; exit 1; }
-	git show $(P):PrefixMacros/README.md > out/src/PrefixMacros.md
-	git show $(C):CaseMacros/README.md > out/src/CaseMacros.md
-	git show $(C):LICENSE > out/src/LICENSE-EDITMACROS
+	test -d $(EDITREPO)/.git || { echo "no ISPF-THE-XEDIT-tools checkout at $(EDITREPO): set EDITREPO"; exit 1; }
+	test -f $(EDITSETS)/StructuredInput/out/$(P).zip || { echo "no $(EDITSETS)/StructuredInput/out/$(P).zip: run make release there at $(P)"; exit 1; }
+	test -f $(EDITSETS)/CaseConversion/out/$(C).zip || { echo "no $(EDITSETS)/CaseConversion/out/$(C).zip: run make release there at $(C)"; exit 1; }
+	git -C $(EDITREPO) show $(P):PrefixMacros/StructuredInput/README.md > out/src/StructuredInput.md
+	git -C $(EDITREPO) show $(C):PrefixMacros/CaseConversion/README.md > out/src/CaseConversion.md
+	git -C $(EDITREPO) show $(C):LICENSE > out/src/LICENSE-EDITMACROS
 	$(REXX) cbtfile.rex out/EDITMACROS.XMI DSN=SMETZ.EDITMACS DESC=EDITMACROS.txt \
 	  LICENSE=out/src/LICENSE-EDITMACROS \
-	  'README=$$PREFIX=out/src/PrefixMacros.md' 'README=$$CASE=out/src/CaseMacros.md' \
-	  ZIP=PFXZIP=../PrefixMacros/out/$(P).zip ZIP=CASEZIP=../CaseMacros/out/$(C).zip \
+	  'README=$$PREFIX=out/src/StructuredInput.md' 'README=$$CASE=out/src/CaseConversion.md' \
+	  ZIP=PFXZIP=$(EDITSETS)/StructuredInput/out/$(P).zip ZIP=CASEZIP=$(EDITSETS)/CaseConversion/out/$(C).zip \
 	  WORK=out/EDITMACROS.members
 	$(REXX) cbtfile.rex out/EDITMACROS-@FILENNN.txt BOX=EDITMACROS.txt
 
