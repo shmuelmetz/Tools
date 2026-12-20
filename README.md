@@ -3,10 +3,7 @@
 Scripting tools by Seymour J. Metz (H: Shmuel שמואל בן לייביש ולאה).
 
 A mix of ooRexx and Perl utilities. All tools use environment variables
-for site-specific defaults; no personal paths are hardcoded. The
-exception is TSO-ISPF: TSO/E has only REXX (ooRexx runs on Linux,
-Linux on Z included, but not under TSO), so that code is classic
-TSO/E REXX, and its site defaults are in a configuration member.
+for site-specific defaults; no personal paths are hardcoded.
 
 ## Tools
 
@@ -86,57 +83,15 @@ Needs ooRexx 5.0 or later (`json.cls`).
 groupsio2mbox file.json [file.json ...]
 ```
 
-### PrefixMacros (REXX macros for THE and XEDIT)
+### Moved: editor macros, ISPF and TSO/E
 
-Prefix macros that insert prettyprinted control structures for REXX and
-for the HLASM Toolkit structured macros, in THE and in XEDIT under CMS.
-Each language has one common source (`src/`) and, as the framework
-grows, a definition file (`lang/`); an ooRexx generator (`gen/`) writes
-both editors' macros in Classic Rexx. The generated macros are committed
-in `build/`; the documentation (PDF, ODT, slides) goes in each release's
-zip. `setup/` holds the THE profile and setup macro.
-
-```
-make pfx        # regenerate build/ from the sources
-make check      # fail if build/ is out of date
-make docs       # build the documentation
-make release    # zip build/, setup/ and the documentation
-make export     # copy them to the web site (PERSONAL_WEB)
-```
-
-Design notes: `docs/prefix-macro-framework.md` and
-`docs/prefix-macro-human-factors.md`.
-
-### CaseMacros (REXX macros for THE, XEDIT and ISPF EDIT)
-
-Commands that change case: `CML` camel case (`my_Var_Name`) and `SNK`
-snake case (all lower) change each identifier on its own; `SNT`
-sentence case (`My_var_name`) changes all the words of a sentence,
-capitalizing the first; `TTL` title case (`My_Var_Name`) capitalizes
-as the MLA Handbook does for titles, with small words (a, the, of,
-with ...) in lower case inside a title. From the command line with a target
-(THE and XEDIT, within the zone; in THE, `CML BLOCK` changes the
-highlighted text) or with labels and columns (ISPF, e.g.,
-`CML .F .L 10 40`), and as prefix or line commands (`CML5`,
-`CMLL` ... `CMLL`). Separate commands change the format of
-identifiers, adding or removing underscores: `CAMEL` (`myVarName`) and
-`SNAKE` (`my_var_name`), with the same operands and the same prefix
-and line command forms. See `CaseMacros/README.md`.
-
-### TSO-ISPF (TSO/E REXX and ISPF, z/OS)
-
-Templates for ISPF dialog artifacts (panels, messages, skeletons,
-dialog and table execs, edit macros), and a facility for customizing
-a TSO/E LOGON: `LGNSTART` allocates or concatenates the user's
-libraries with BPXWDYN (FB and VB under separate ddnames), queues
-TSOLIB and the ISPF start for READY, and starts the logical screens
-defined in an ISPF table (`LGNTAB`, `LGNSCRN`). Site-specific values
-are in a configuration member. See `TSO-ISPF/README.md`.
-
-Planned: a dialog to maintain a library of JCL prototypes with
-variables and a library of invocations with their variable values
-(kept with table services), submitting an invocation through file
-tailoring.
+PrefixMacros (now StructuredInput) and CaseMacros (now CaseConversion),
+with the ISPF screen setup and dialog templates, are in
+[ISPF-THE-XEDIT-tools](https://github.com/shmuelmetz/ISPF-THE-XEDIT-tools);
+the TSO/E LOGON exec is in
+[TSO-tools](https://github.com/shmuelmetz/TSO-tools). Their history
+moved with them. The releases PrefixMacros 1.0 to 1.1.1 and CaseMacros
+1.0 and 1.1 stay on this repository's release page.
 
 The next three tools (xmiread, fdrread, xmiwrite) are also packaged on
 their own, with `src/TAPETOOLS.md` as the package's README.md; it
