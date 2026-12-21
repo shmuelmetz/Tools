@@ -51,6 +51,9 @@ values):
   pdfxref: message                          (CollectionSource)
   no file to record: file                   (DownloadSource, record)
   no such document: file                    (Viewer, show)
+  cannot open file with viewer: program is not installed or not on the
+  PATH                                      (Viewer, show; not on Windows)
+  viewer failed to open file, RC=n: command (Viewer, show)
   no 'name' in [section]                    (Shelf, viewer)
   layout 'text' for product has an unknown name {name}
                                             (Shelf, directoryFor)
@@ -743,6 +746,7 @@ with 1 if a pattern matches nothing. */
   do l over files
     parse var l packages ': ' path
     if \isDocument(path) then iterate
+    if \inDocTree(path) then iterate
     parse var packages name ',' .
     parse var name name ':' .             -- libc6:amd64
     version = v[name~strip]
@@ -764,7 +768,7 @@ with 1 if a pattern matches nothing. */
   out = .array~new
   do l over files
     parse var l name version path
-    if isDocument(path) then out~append(.array~of(name, version, path))
+    if isDocument(path) & inDocTree(path) then out~append(.array~of(name, version, path))
   end
   return out
 
@@ -799,7 +803,7 @@ with 1 if a pattern matches nothing. */
   out = .array~new
   do l over files
     parse var l name version path
-    if isDocument(path) then out~append(.array~of(name, version, path))
+    if isDocument(path) & inDocTree(path) then out~append(.array~of(name, version, path))
   end
   return out
 
@@ -938,9 +942,36 @@ it cannot be told a page. */
   return out '>/dev/null 2>&1 &'
 
 ::method show                 -- start the program without waiting for it
+  expose name
   use strict arg file, page = ''
   if \SysFileExists(file) then throw user ManualsError description ('no such document:' file)
-  address system self~command(file, page)
+  cmd = self~command(file, page)
+  -- On Linux and the like the command ends in &, so the shell returns 0
+  -- even when the program is missing: look for the program first.
+  if \onWindows() then do
+    program = programOf(cmd)
+    if \programExists(program) then throw user ManualsError description,
+      ('cannot open' file 'with' name':' program 'is not installed or not on the PATH')
+  end
+  address system cmd
+  if rc \= 0 then throw user ManualsError description,
+    (name 'failed to open' file', RC='rc':' cmd)
+
+::routine programOf public    -- the program, the first word of a command
+  use strict arg cmd          -- line, without the quotes quoted() puts in
+  cmd = cmd~strip('L')
+  if cmd~left(1) == "'" | cmd~left(1) == '"' then do
+    q = cmd~left(1)
+    parse var cmd (q) program (q) .
+    return program
+  end
+  parse var cmd program .
+  return program
+
+::routine programExists public   -- a path to a file, or a name on the PATH
+  use strict arg program
+  if program~pos('/') > 0 | program~pos('\') > 0 then return SysFileExists(program)
+  return onPath(program)
 
 ::routine quoted public       -- a word of a command line
   use strict arg text, windows = (onWindows())
@@ -1023,6 +1054,22 @@ arrays (name, template) of those found on this system */
     end
   end
   return out
+
+/* Is the file in a documentation directory: one named doc, docs,
+documentation, help, manual, manuals, gtk-doc or devhelp?  dpkg, rpm and
+pkg list every file a package installed, and some PDF and HTML files
+outside such directories are not manuals (Tom Dyer's test on Ubuntu found
+xpdfimport_err, template, dh_view and LICENSE), so those package managers
+keep only files in a documentation directory. */
+::routine inDocTree public
+  use strict arg path
+  dirs = path~translate('/', '\')~lower~makeArray('/')
+  dirs~delete(dirs~last)      -- the file's own name
+  names = 'doc docs documentation help manual manuals gtk-doc devhelp'
+  do d over dirs
+    if names~wordPos(d) > 0 then return .true
+  end
+  return .false
 
 /* Is the file in a TeX Live tree: under a directory named texlive, or one
 whose name begins with texmf (texmf, texmf-dist, texmf-local, ...)?  TeX

@@ -62,6 +62,13 @@ open no window.  Written by Claude (Opus 5.5), 2026-12-14, for Shmuel
   call eq 'title', titleOf('/usr/share/doc/gmp/html/index.html', 'p') titleOf('/x/y.v2.pdf', ''), 'gmp y.v2'
 
   -- TeX Live trees are left out of the package source
+  call eq 'doc tree', inDocTree('/usr/share/doc/gawk/gawk.pdf') inDocTree('/usr/share/gtk-doc/html/glib/index.html'),
+    inDocTree('/usr/lib/libreoffice/share/xpdfimport/xpdfimport_err.pdf') inDocTree('/usr/share/pandoc/data/templates/default.html'), '1 1 0 0'
+  call same 'dpkg leaves out non-docs', .Dpkg~new(s)~parse(.array~of('pandoc-data 3.1'),,
+    .array~of('pandoc-data: /usr/share/pandoc/data/templates/default.html', 'pandoc-data: /usr/share/doc/pandoc-data/README.html')),,
+    'pandoc-data|3.1|/usr/share/doc/pandoc-data/README.html'
+  call eq 'program', programOf("okular -p 3 '/a.pdf' >/dev/null 2>&1 &") programOf("'/opt/my viewer/v' '/a.pdf'"), 'okular /opt/my viewer/v'
+  call eq 'no such program', programExists('no-such-viewer-xyzzy') programExists('/no/such/viewer'), '0 0'
   call eq 'tex tree', inTexTree('/usr/share/texlive/texmf-dist/tex/latex/hat.pdf'),
     inTexTree('/usr/share/texmf/doc/x.pdf') inTexTree('C:\msys64\usr\share\texmf-dist\doc\y.pdf'),
     inTexTree('/usr/share/doc/gawk/gawk.pdf') inTexTree('/usr/share/doc/texlive.pdf'), '1 1 1 0 0'

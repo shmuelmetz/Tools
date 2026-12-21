@@ -438,23 +438,30 @@ The sources are:
   rpm (Fedora, Red Hat, SUSE), Homebrew and FreeBSD's pkg. Windows has no record of which files a program installed, so there
   it looks in the directories that the registry's uninstall entries name.
   TeX Live's trees (directories named `texlive` or `texmf...`) are left
-  out: most of their PDFs are pictures used by LaTeX packages. A file
-  that the package manager records but that is not on disk is listed,
-  marked `(missing)`.
+  out: most of their PDFs are pictures used by LaTeX packages. dpkg, rpm
+  and pkg list every file a package installed, so from them only files
+  in a documentation directory (`doc`, `docs`, `documentation`, `help`,
+  `manual`, `manuals`, `gtk-doc` or `devhelp`) are kept. A file that the
+  package manager records but that is not on disk is listed, marked
+  `(missing)`.
 - **Folders**: any other directories.
 
 The settings file is text: the document root, a layout for each product
 (such as `IBM/zOS/{release}`), folders, package managers, and any number
 of named PDF viewers and web browsers as command templates with `%f`
 (file), `%p` (page) and `%u` (URL). `src/manuals.cls` documents it.
+Showing a document reports an error when the viewer's program is not
+installed or not on the PATH, or when the command fails.
 
 `manualsgui.rex` is the same in an ooDialog window, with a dialog for
 the settings. It is a test case for ooDialog on other systems, so it
 keeps to what Tom Dyer's Qt port supports. Tested only on Windows 11
 with ooRexx 5.3.0 beta r13890, and with Foxit PDF Reader and Adobe
-Acrobat at a page. Neither the GUI nor the command has been run on
-Linux; the other package managers' output was tested only with sample
-lines (`src/manuals-test.rex`).
+Acrobat at a page. Tom Dyer ran it on Linux, unchanged, in three
+renderers of his ooDialog port (the browser by WebAssembly, Qt6, and
+ncurses) and ran `manuals.rex` with dpkg on Ubuntu 24.04; rpm, pkg,
+Homebrew and a desktop with a window manager have not been tried, and
+their output was tested only with sample lines (`src/manuals-test.rex`).
 
 ### PCRE2 (ooRexx and Python)
 
