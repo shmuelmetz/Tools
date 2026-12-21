@@ -120,7 +120,7 @@ Besides those of manuals.cls (see its comment):
 ::routine listManuals
   use strict arg manuals
   do m over manuals
-    say m~source~left(12) m~product~left(24) m~release~left(12) m~form~left(14) m~kind~left(4) m~title
+    say m~source~left(12) m~product~left(24) m~release~left(12) m~form~left(14) m~kind~left(4) m~listTitle
   end
 
 ::requires 'manuals.cls'

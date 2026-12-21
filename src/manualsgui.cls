@@ -132,7 +132,7 @@ shown in a message box.  This package throws none of its own.
   list~deleteAll
   do m over found
     rows~append(.array~of(m, ''))
-    list~addRow(, , m~product, m~release, m~form, m~title, m~kind, m~source)
+    list~addRow(, , m~product, m~release, m~form, m~listTitle, m~kind, m~source)
   end
   text = found~items 'manuals'
   problems = shelf~problems

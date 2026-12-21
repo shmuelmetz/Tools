@@ -427,7 +427,9 @@ rexx src/manualsgui.rex
 The sources are:
 
 - **Collections**: the libraries in pdfxref's catalog, with page search.
-  `ADD` is pdfxref's `BUILD`. This source alone needs `rxpcre2`.
+  `ADD` is pdfxref's `BUILD`. This source alone needs `rxpcre2`; if it
+  cannot be loaded, the other sources are listed and the problem is
+  reported.
 - **Downloads**: documents that Claude (or anybody) downloaded. `RECORD`
   notes the file, its URL, date and size; `CHECK` reports files that are
   gone or have changed size; `WHERE` gives the directory for a product.
@@ -435,6 +437,10 @@ The sources are:
   pacman (Arch, and MSYS2 on Windows), dpkg (`.deb`: Debian, Ubuntu),
   rpm (Fedora, Red Hat, SUSE), Homebrew and FreeBSD's pkg. Windows has no record of which files a program installed, so there
   it looks in the directories that the registry's uninstall entries name.
+  TeX Live's trees (directories named `texlive` or `texmf...`) are left
+  out: most of their PDFs are pictures used by LaTeX packages. A file
+  that the package manager records but that is not on disk is listed,
+  marked `(missing)`.
 - **Folders**: any other directories.
 
 The settings file is text: the document root, a layout for each product

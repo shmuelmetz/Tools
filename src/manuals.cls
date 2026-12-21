@@ -11,7 +11,8 @@ shows a window.
 The public classes:
 
   Settings      the settings file (see its comment for the sections)
-  Manual        one document: source, product, release, title, form, file,
+  Manual        one document: source, product, release, title (listTitle
+                marks a missing file), form, file,
                 kind (PDF, HTML or TEXT), url, date
   Shelf         all the sources together: manuals, find, search, show
   ManualSource  abstract: a subclass gives the manuals of one source
@@ -42,6 +43,10 @@ values):
   unknown package manager 'name' in [packages] managers
                                             (PackageSource)
   name: command failed, RC=n: message       (PackageManager)
+  cannot load the native library rxpcre2, so the Collections source and
+  page search are not available (ooRexx code: message loading file);
+  build and install it with rxpcre2/GNUmakefile
+                                            (CollectionSource)
   cannot load pdfxref.cls: message          (CollectionSource)
   pdfxref: message                          (CollectionSource)
   no file to record: file                   (DownloadSource, record)
@@ -257,6 +262,11 @@ the host opens such a file with.
   expose file
   return SysFileExists(file)
 
+::method listTitle            -- the title for a list: a file that is not
+  expose title file           -- there (a package manager may record files
+  if SysFileExists(file) then return title     -- that were never
+  return title '(missing)'    -- installed) is marked
+
 ::method matches              -- does every word occur in product, release,
   expose source product release title form file    -- title, form or file
   use strict arg words        -- name, ignoring case?
@@ -442,6 +452,7 @@ the host opens such a file with.
     files = m~documents
     htmlIn = countHtml(files)
     do f over files                     -- arrays (package, version, path)
+      if inTexTree(f[3]) then iterate
       if \startsDocument(f[3], htmlIn) then iterate
       title = titleOf(f[3], f[1])
       out~append(.Manual~new(self~name, f[1], f[2], title, f[3]))
@@ -553,6 +564,10 @@ native library rxpcre2; without it the other sources still work. */
   catch syntax
     c = condition('O')
     drop package
+    if c~message~caselessPos('rxpcre2') > 0 then
+      throw user ManualsError description ('cannot load the native library rxpcre2, so the',
+        'Collections source and page search are not available (ooRexx' c~code':' c~message,
+        'loading' path'); build and install it with rxpcre2' || .File~separator'GNUmakefile')
     throw user ManualsError description ('cannot load pdfxref.cls:' c~message)
   end
   return package
@@ -1008,6 +1023,19 @@ arrays (name, template) of those found on this system */
     end
   end
   return out
+
+/* Is the file in a TeX Live tree: under a directory named texlive, or one
+whose name begins with texmf (texmf, texmf-dist, texmf-local, ...)?  TeX
+Live installs hundreds of PDFs there, most of them pictures used by LaTeX
+packages, so the package source leaves the whole tree out. */
+::routine inTexTree public
+  use strict arg path
+  dirs = path~translate('/', '\')~lower~makeArray('/')
+  dirs~delete(dirs~last)      -- the file's own name
+  do d over dirs
+    if d == 'texlive' | d~abbrev('texmf') then return .true
+  end
+  return .false
 
 ::routine countHtml public    -- how many HTML files each directory has, of
   use strict arg files        -- arrays (package, version, path)

@@ -61,6 +61,15 @@ open no window.  Written by Claude (Opus 5.5), 2026-12-14, for Shmuel
   call eq 'html', startsDocument(f[1][3], h) startsDocument(f[2][3], h) startsDocument(f[3][3], h), '1 0 1'
   call eq 'title', titleOf('/usr/share/doc/gmp/html/index.html', 'p') titleOf('/x/y.v2.pdf', ''), 'gmp y.v2'
 
+  -- TeX Live trees are left out of the package source
+  call eq 'tex tree', inTexTree('/usr/share/texlive/texmf-dist/tex/latex/hat.pdf'),
+    inTexTree('/usr/share/texmf/doc/x.pdf') inTexTree('C:\msys64\usr\share\texmf-dist\doc\y.pdf'),
+    inTexTree('/usr/share/doc/gawk/gawk.pdf') inTexTree('/usr/share/doc/texlive.pdf'), '1 1 1 0 0'
+
+  -- a file that is not there is marked in lists
+  call eq 'missing', .Manual~new('Packages', 'p', '', 'Gone', dir || .File~separator'no such.pdf')~listTitle,
+    .Manual~new('Packages', 'p', '', 'Here', ini)~listTitle, 'Gone (missing) Here'
+
   call SysFileDelete ini
   say .local~count 'tests,' .local~bad 'failures'
   exit .local~bad
