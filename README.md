@@ -490,6 +490,12 @@ replaced, and lines over 80 columns are wrapped. Each submission is
 built from the released zips, and from the readmes and license as they
 were at the release tags. Written by Claude (Opus 5.5).
 
+## Comparisons
+
+- [Wylbur-NIH-SuperWylbur](Wylbur-NIH-SuperWylbur/README.md): the command
+  syntax of NIH WYLBUR (1978) and SuperWylbur 4.3, command by command,
+  with the conflicts between them.
+
 ## Techniques
 
 Papers on programming techniques, in TeX (build with `xelatex`, twice).
