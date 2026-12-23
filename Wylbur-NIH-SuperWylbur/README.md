@@ -28,6 +28,7 @@ Sources:
   *Fundamentals*, *Fundamentals Reference Handbook*, *General Editing*
   (GE), *Document Formatting*, *Batch Processing* (BP), *Command
   Procedures* (CP), *Reference Handbook* (RH) and *Master Index*.
+  Andi Tepper Klorman supplied the scans.
   References below are to printed page numbers.
   The Reference Handbook gives the syntax of every command as a diagram.
 - NIH 1978: *WYLBUR Reference Manual*, Computer Center Branch, Division of
