@@ -5,166 +5,276 @@ SuperWylbur (SuperWylbur Systems Inc). Written for the Wylbur project in
 [zOS-clones](https://github.com/shmuelmetz/zOS-clones/tree/main/wylbur),
 but kept here because it describes the old products, not the new one.
 
-Draft by Claude (Opus 5.5), 21 December 2026. Covers every command and
-short form in the NIH manual. SuperWylbur's own additions are listed only
-where they bear on a conflict.
+Draft by Claude (Opus 5.5), 21 December 2026, from NIH's 1978 manual.
+Revised by Claude (Opus 5.6), 23 December 2026, from NIH's December 1980
+manuals. The revision covers ranges, patterns, CHANGE, the data set
+commands, the short forms and procedures. SuperWylbur's own additions are
+listed only where they bear on a conflict.
+
+There were two NIH WYLBURs:
+
+- The original was developed at Stanford, then modified and extended at
+  NIH. The February 1978 manual describes it.
+- **NIH Extended WYLBUR** was its successor. The December 1980 manuals say
+  that it was completely developed, designed and implemented at NIH.
+
+In the tables, "NIH 1980" is NIH Extended WYLBUR, and it is the one that
+matters for compatibility. Where the 1978 manual differs, the table or a
+note says so.
 
 Sources:
 
-- NIH: *WYLBUR Reference Manual*, Computer Center Branch, Division of
+- NIH 1980: eight manuals, NIH Computer Center, December 1980:
+  *Fundamentals*, *Fundamentals Reference Handbook*, *General Editing*
+  (GE), *Document Formatting*, *Batch Processing* (BP), *Command
+  Procedures* (CP), *Reference Handbook* (RH) and *Master Index*. Andi
+  Tepper supplied scans. References below are to printed page numbers.
+  The Reference Handbook gives the syntax of every command as a diagram.
+- NIH 1978: *WYLBUR Reference Manual*, Computer Center Branch, Division of
   Computer Research and Technology, National Institutes of Health,
   February 1978 (Bitsavers, `pdf/nih/WYLBUR_Reference_Manual_Feb78.pdf`).
   It is an introductory manual for typewriter terminals. It describes no
   pattern language and no macro language.
 - Argonne: *WYLBUR Reference Manual*, ANL-AMD-TM-294, Argonne National
-  Laboratory, April 1977 (OSTI 5425166), for procedures only; see that
-  section.
+  Laboratory, April 1977 (OSTI 5425166), for the Stanford kind of
+  procedures only; see that section.
 - SuperWylbur: SSI manuals, Version 4.3, September 1996: *Command Guide*
   (the syntax of each command, and the table of abbreviations), *Text
   Editing* (ranges, patterns, SAVE and USE), *Job Entry and Retrieval* and
   *Macro Programming and User Panels*.
 
-NIH later rewrote WYLBUR, and retired it at the end of 2009. Two later
-NIH documents are in a
+NIH retired WYLBUR at the end of 2009. Two later NIH documents are in a
 2004 web archive of NIH's publications site (webharvest.gov): *Quick
 Introduction to WYLBUR* (CIT154, 2002) and *WYLBUR Edit Format Utility
 Package* (CIT004, January 2001). The first is a beginner's tour, and the
 second is about the EDSUTIL program and subroutines for edit-format data
-sets, so neither adds to the syntax compared here. The manuals that would
-(*General Editing*, *Command Procedures*, *Reference Handbook*) were sold
-in print only and are not on line. Which of these documents describe the
-rewritten WYLBUR, and which the original, is not known. For the editing
-syntax, NIH as it stood in 1978 is all that can be compared.
+sets, so neither adds to the syntax compared here. What NIH changed after
+1980 is not known.
 
 ## Columns
 
 - **Same**: same text, same meaning.
 - **NIH only** / **SW only**: the other has no such form.
 - **Conflict**: the same text would mean different things, or one rejects
-  what the other needs.
+  what the other needs. The number refers to the list of conflicts below.
 
 ## Ranges
 
-| Form | NIH 1978 | SuperWylbur 4.3 | Class |
+NIH 1980: RH pp. 91-95, GE pp. 38-55. SuperWylbur: *Text Editing*,
+chapter 7.
+
+| Form | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
 | `1/10`, `F/10`, `FIRST/LAST`, `ALL` | yes | yes | Same |
-| Disjoint list `10.2,12,16/22` | yes, at most ten numbers | yes | Same (NIH's limit of ten need not be kept) |
-| `END`: the integer just above LAST | yes | yes (a *line* may be `CURRENT` or `END`) | Same |
-| Relative lines `72-3/+7`, `1753.92/+5` | not described | yes | SW only |
-| `'string' IN range` | yes | yes | Same |
-| `'string'` with no `IN` | yes: its examples include `LIST 'DATA'` | yes: all lines are searched | Same |
-| `NOT 'string'` | yes | yes (NOT is a pattern operator) | Same |
+| Disjoint list `10.2,12,16/22` | yes (1978: at most ten numbers) | yes | Same |
+| `CURRENT`, `END` | yes | yes | Same |
+| Relative lines `72-3`, `1753.92/+5` | yes | yes, and `line/-n` | Same; `line/-n` is SW only |
+| `'string' IN range`; `'string'` with no `IN` | yes | yes | Same |
 | Either quote, doubled to include it | yes | yes | Same |
-| Columns: `'INTEGER' 10/30`, `'NIH' 15` | yes | yes | Same |
-| Instances of lines: `'INTEGER' (1,3,5/10) IN ALL` | yes | no; SW uses ordinals: `1ST OF 'X'`, `EVERY 2ND`, `1ST AFTER` | **Conflict**: 1 below |
-| Ordinals, `AFTER`, `BEFORE`, `BETWEEN`, `EVERY` | no | yes | SW only |
-| Patterns: `DIGIT`, `LETTER*2/6`, `AND`, `OR`, `THRU` | no | yes | SW only |
-| Case-blind search: `UPLOW 'string'` | no (SET UPLOW is for typing) | yes | SW only |
+| Columns: `'INTEGER' 10/30`, `'NIH' 15` | yes, and `LAST-5` | yes | Same; relative columns are NIH only |
+| Ordinals: `1ST OF 'X'`, `2ND/5TH`, `-1ST/1ST AFTER 'X'`, `BEFORE` | yes | yes | Same |
+| `EVERY 2ND`, `EVERY 2ND START 1ST` | yes | yes | Same |
+| `EVERY` with a first and last ordinal | `WITHIN 1ST/9TH` | `BETWEEN 1ST/9TH` | Different words, no conflict |
+| `NOT 'string'` | lines that do **not** contain the string (also in 1978) | lines that contain some characters other than the string | **Conflict**: 1 |
+| `'A' AND 'B'` | lines that contain both | one piece of text that is both | **Conflict**: 1 |
+| `'A' OR 'B'` | lines that contain either | text that is either | Same lines in simple cases; see 1 |
+| `COMPLEMENT`, `INTERSECTION`, `UNION`, `SET ( )` | no | yes: the line operators | SW only |
+| Several content tests: `'A' IN 'B' IN 1/50` | yes | yes (`search IN search`) | Same |
+| `PLUS` joins ranges; `LINES ( range )` | yes | no | NIH only |
+| `BACKWARDS` | yes | no; SW gets the effect with `BEFORE` | NIH only |
+| `FLAGGED`, `UNFLAGGED` | yes | no (SW has `REVISED`) | NIH only |
+| `SPLIT`: match text split between two lines | yes | no | NIH only |
+| Column extractor: `range COLUMNS 1/10` | yes | yes | Same |
+| Source: `ACTIVE name`, `TEXT`, `SCRIPT` | yes | `TEMPORARY name`, `TEXT`, `SCRIPT` | Different words, no conflict |
+| Source: a saved data set: `LIST FROM dsname ON vol` | yes | yes; `DSNAME` may replace `FROM` | Same |
+| Instances of lines: `'INTEGER' (1,3,5/10) IN ALL` | no; 1978 only | no | 1978 only: 6 |
+
+## Patterns
+
+NIH 1978 had no patterns.
+
+| Form | NIH 1980 | SuperWylbur 4.3 | Class |
+|---|---|---|---|
+| Parentheses around a pattern | `PATTERN ( ... )`; needed when AND, OR, NAND, THRU, UNTIL or LET is used inside one | plain `( ... )` | NIH only: the word `PATTERN` marks NIH's rules |
+| `ANY`, `DIGIT`, `LETTER`, `UPPER`, `LOWER`, `BOL`, `EOL`, `EMPTY`, `UPLOW 'string'`, `ABOVE`, `BELOW` | yes | yes | Same |
+| `BLANK`, `BLANKS` | blank characters only | also the beginning and end of the line | **Conflict**: 2 |
+| `BBE`, `BBES` (blank, beginning or end) | yes | no; SW's `BLANK` and `BLANKS` | NIH only |
+| `BCE`, `BCES` (blank, comma or equal sign) | yes | `ECB`, `ECBS`, which also match the ends of the line | Different words, no conflict |
+| `PUNCTUATION` | includes `[ ] { }` | includes `+ - * /`, and not `[ ] { }` | **Conflict**: 2 |
+| One character of a set | `ONE 'abc'` | `SOME 'abc'` | Different words, no conflict |
+| `DIGITS`, `LETTERS`, `BOS`, `EOS`, `SPACE`, `SPACES`, `DASH` | not in GE's list | yes | SW only |
+| `DELIMITER`, `JUSTIFIED 'string'`, names of characters (`TILDE`, `TAB`, `LEFTSQUARE`, ...) | yes | a few, under other names (`LBRACKET`) | NIH only |
+| Hexadecimal | `#'AD'` | `HEX AD`, `HEX #AD` | Different forms, no conflict |
+| Repetition: `*3`, `*2/7`, `*1/INFINITY` | yes, longest match | yes, longest match, no backing up | Same |
+| Concatenation | yes | yes | Same; its priority differs, see 1 |
+| `X THRU Y` | yes, inside `PATTERN ( )`; THRU is a prefix, so `THRU Y` alone is allowed | yes; THRU stands between two patterns | Same inside `PATTERN ( )`; `THRU Y` alone is NIH only |
+| `UNTIL`, `NAND` | yes | no (UNTIL is a CHANGE option) | NIH only |
+| Assignment: `LET $V=DIGIT`, then `$V` | yes | no; SW macros use `MATCH` and `SCAN` | NIH only |
 
 ## CHANGE
 
-| Form | NIH 1978 | SuperWylbur 4.3 | Class |
+NIH 1980: RH pp. 8-11, GE chapter on CHANGE.
+
+| Form | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
 | `CHANGE target TO replacement IN range` | yes | yes | Same |
-| `CHANGE target IN range USING range` | yes | yes, plus `REPEAT`, `DELETE` | Same |
+| `AND target TO replacement` | yes | yes | Same |
+| `THEN target TO replacement` (applied to the result) | yes | no | NIH only |
+| `USING range` | yes, plus `CONTENT`, `CYCLE` | yes, plus `REPEAT` (or `CYCLE`), `DELETE` | Same |
 | Target by columns `3/6`, or insertion before a column `3` | yes | yes | Same |
 | Target with columns: `'BC' 5/8` | yes | yes | Same |
-| Target instance in each line: `'C' (2)`, `'c' 8/50 (2)` | yes | no instance list | **Conflict**: 1 below |
-| Replacement: quoted string | yes | yes | Same |
-| Replacement: incremented integer `1`, `0+5`, `' 15'-5`; `LINE` | yes | yes (`integer + integer`, `LINE`, `UNTIL`) | Same; negative increments to check |
-| Replacement: `UPPER`, `LOWER` | yes | yes, plus `UNDERLINE` | Same |
-| `NOLIST` | yes | yes, plus `NOTEXT` | Same |
-| `AND target TO replacement`, `HEX`, `STRING`, `SUBSTRING`, `LENGTH`, `NOLENGTH` | no | yes | SW only |
+| Target by ordinal in each line: `2ND OF 'C'`, `EVERY 2ND OF DIGIT` | yes | not among the targets in *Text Editing* | NIH only |
+| Target instance in each line: `'C' (2)` | no; 1978 only | no | 1978 only: 6 |
+| Replacement: quoted string, or several in a row | yes | yes | Same |
+| Replacement repeated: `'ab' * 3` | yes | yes ("repetition") | Same; SW's form to check |
+| Replacement: counter | `COUNT start increment /limit` | `integer + integer`, `UNTIL` (as in 1978) | Different forms, no conflict |
+| Replacement: the matched text, or part of it | `SAME`, `SAME 2/3` | `STRING`, `SUBSTRING 2/3` | Different words, no conflict |
+| Replacement: `UPPER`, `LOWER` | yes, with columns | yes, plus `UNDERLINE` | Same |
+| Replacement: `HEX` | the matched text turned into hexadecimal; columns may follow | a hexadecimal string must follow: `HEX 6D` | **Conflict**: 3 |
+| `CHARACTERS`, `COLUMNS`, `IBM NUMBER`, `TSO NUMBER`, `PROMPT`, a variable | yes | no | NIH only |
+| `LENGTH`, `NO LENGTH`, `NO LIST`, `NO TEXT`, `LINE` | yes | yes | Same |
+| `GROUP n`, `OCCURRENCES`, `PREVIEW`, `VERIFY` | yes | no | NIH only |
 
 ## Other editing commands
 
-| Command | NIH 1978 | SuperWylbur 4.3 | Class |
+| Command | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
-| `COLLECT [line] [BY n] [UNNUMBERED or NUMBERED]` | yes | yes, plus a temporary, `MERGE`, `OVERLAY`, `COMMAND` | Same |
-| `LIST range [UNNUMBERED] [CC] [DOUBLE] [CLEAN] [MARKER=c]` | yes | yes, plus many options | Same |
+| `COLLECT [line] [BY n] [UNNUMBERED or NUMBERED]` | yes, plus `MERGE`, `OVERLAY`, `PREVIEW`, `VERIFY`, `:command` | yes, plus a temporary, `MERGE`, `OVERLAY`, `COMMAND` | Same; the command operand is written differently |
+| `LIST range [UNNUMBERED] [CC] [DOUBLE] [CLEAN] [MARKER=c]` | yes, plus many options | yes, plus many options | Same |
 | `DELETE`, `INSERT`, `REPLACE` with a range | yes | yes | Same |
-| `SUPPLANT` | yes | no such command | NIH only |
-| `COPY range TO line [BY n]` | yes | yes; also `AFTER`, `BEFORE`, `AND`, `MERGE`, `OVERLAY`, `DITTO` | Same |
-| `COPY range TO line FROM dsn ON vol` (lines from a saved data set) | yes | not in COPY's syntax; SW reads other data sets with `USE FROM` into named temporaries | NIH only (to check) |
+| `SUPPLANT` | no; 1978 only | no such command | 1978 only |
+| `COPY range TO line [BY n]`, `AFTER`, `BEFORE`, `MERGE`, `OVERLAY` | yes | yes | Same |
+| COPY to several places | `PLUS` | `AND` | Different words, no conflict |
+| COPY from a saved data set: `COPY range FROM dsname TO line` | yes | yes | Same |
 | `MOVE range TO line [BY n]` | yes | yes, with the same additions as COPY | Same |
 | `MODIFY range` | yes | yes | Same |
-| `ALIGN`, `JUSTIFY` with `INDENT=n+m`, `MARKER=c`, `LENGTH=n`, `SPACE`, `EVEN` | yes | yes, plus `STOP=`, `HYPHENATE` | Same |
-| `CENTER` | yes | yes | Same |
+| `ALIGN`, `JUSTIFY` with `INDENT=n+m`, `MARKER=c`, `LENGTH=n`, `SPACE`, `EVEN`, `HYPHENATE` | yes | yes, plus `STOP=` | Same |
+| `CENTER`, `POSITION`, `PAGINATE`, `SORT`, `MERGE`, `COMPARE`, `OVERLAY` | yes | yes | Same purpose; options not compared |
 | `NUMBER line BY n` | yes | yes, plus `AT` | Same |
+| `SPLIT`, `JOIN`, `FLAG`, `MAP` | yes | no such commands (MODIFY splits and joins lines) | NIH only |
+| `VIEW`, `FORWARD`, `BACKWARD` (screen display by lines) | yes | `EDIT` and `FSE`, a full-screen editor | Different |
 | `CLEAR TEXT` | yes | `CLEAR` | Same in effect (to check) |
 
 ## Data sets
 
-| Command | NIH 1978 | SuperWylbur 4.3 | Class |
+| Command | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
-| `SAVE name [ON vol] [SCRATCH] [CARD] [PRINT] [NUMBERED]` | the data set name follows SAVE | the data set name follows `INTO`; a temporary follows `TEMP` (`SAVE TEMP x INTO y`) | **Conflict** in form: 3 below |
-| `USE name [ON vol]` | the name follows USE | `USE FROM name`; `USE TEMPORARY t FROM name` | **Conflict** in form: 3 below |
-| `SCRATCH name ON vol` | yes | yes | Same |
+| Save under a name | `SAVE AS name [ON vol]`; 1978: `SAVE name` | `SAVE INTO name`; `SAVE TEMP x INTO y` | Different words, no conflict; 1978's bare name: 7 |
+| Bring in a data set | `USE FROM name [ON vol]`; 1978: `USE name` | `USE FROM name`, `USE DSN name` | Same; 1978's bare name: 7 |
+| `RESAVE`, `RENAME`, `SCRATCH`, `CATALOG`, `RECATALOG`, `UNCATALOG`, `CONDENSE` | yes | yes | Same purpose; options not compared |
+| `CREATE PDS` | yes | `SAVE` with `SPACE=` | NIH only |
 | `SET PREFIX`, `SET VOLUME`, `SHOW VOLUME`, `SHOW DSNAMES` | yes | yes | Same |
-| `FIND DSNAMES [LIKE x] [ON vol] [PAST] [REMEMBER or FORGET]`, `FIND DSNAME=x` | yes: finds data sets, including migrated ones | `FIND` searches the *text* for a pattern; data sets are found by `FINDDSN` and `SHOW DSNAMES ... PAST` | **Conflict**: 2 below |
-| `RETRIEVE` (a migrated data set) | yes | yes | Same purpose; NIH's operands are NIH accounting |
-| `SET KEYWORD` (data set passwords) | yes | `SET PROTECT` | NIH only |
+| `FIND DSNAMES [LIKE x] [ON vol] [CURRENT] [PAST] [REMEMBER or FORGET] [FORGOTTEN]` | yes: finds data sets, including migrated ones; the only `FIND` command | `FIND` searches the *text* for a pattern; data sets are found by `FINDDSN` and `SHOW DSNAMES ... PAST` | **Conflict**, settled by the grammar: 5 |
+| `RETRIEVE` (a migrated data set), `FORGET` | yes | `RETRIEVE` | Same purpose |
+| Data set passwords | `SET KEYWORD`, `KEYWORD` | `SET PROTECT` | NIH only |
 
 ## Jobs and output
 
-| Command | NIH 1978 | SuperWylbur 4.3 | Class |
+NIH 1980: *Batch Processing*. Options were not compared one by one.
+
+| Command | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
-| `RUN [HOLD] [NOTIFY]`, `FETCH job`, `PRINT job`, `PURGE job`, `LOCATE job`, `ROUTE job` | yes | yes (and `SUBMIT`) | Same |
+| `RUN [HOLD] [NOTIFY]`, `FETCH job`, `PRINT job`, `PURGE job`, `LOCATE job` | yes | yes (and `SUBMIT`) | Same |
+| `ROUTE job` | a command in 1978; in 1980 only an option of the job commands | yes | Same as 1978 |
 | `LIST OFFLINE`, `PUNCH` | yes | yes | Same command; options differ |
-| NIH accounting and site options: `BOX=`, `ACCOUNT=`, `INITIALS=`, `DISCOUNT`, `QUICK`, `LEVEL=`, `REMOTE=`, `FORMS=`, `TRAIN=` | yes | SW has `ACCOUNT acct`, `REMOTE dest`, `FORMS n`, `ROOM room`, written without `=` | NIH only, or Same with `=`: 5 below |
-| `SET JOB`, `SET LEVEL`, `SET NOPURGE`, `SET DISCOUNT`, `SET QUICK`, `SET BOX`, `SHOW RUN`, `SHOW PRINT` | yes | no | NIH only (NIH's 1978 billing and print rooms) |
+| Accounting and site options: `BOX`, `ACCOUNT`, `INITIALS`, `DISCOUNT`, `QUICK`, `OUTPUT dest`, `REMOTE dest`, `CENTRAL`, `FORMS`, `TRAIN` | yes | SW has `ACCOUNT acct`, `REMOTE dest`, `FORMS n`, `ROOM room` | Same for `ACCOUNT`, `REMOTE` and `FORMS`; the rest NIH only |
+| `SET JOB`, `SET BATCH` | yes | `SET BATCH` | to check |
+| `SET LEVEL`, `SET DISCOUNT`, `SET QUICK`, `SET BOX`, `SHOW RUN`, `SHOW PRINT` | not found in the 1980 manuals; 1978 only | no, except `SHOW RUN` | 1978 only |
 
 How jobs run on a PC is still an open decision in wylbur.md, so these may
 matter only to a z/OS back end.
 
 ## SET and SHOW
 
-| Command | NIH 1978 | SuperWylbur 4.3 | Class |
+| Command | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
-| `SET LENGTH`, `SET TABS`, `SET UPLOW`, `SET BACK`, `SET NOTALK` | yes | yes (`SET NO TALK`) | Same |
-| `SET LENGTH = 30`, `SET LENGTH=40` | yes | `SET LENGTH n` in the syntax | 5 below |
-| `SET TERMINAL ...`, `SET DELTA` | yes | no (SW has `SHOW TERMINAL`) | NIH only (typewriter terminals) |
-| `SHOW COUNT`, `SHOW PORT`, `SHOW TIME`, `SHOW SIZE`, `SHOW COLUMNS`, `SHOW STATUS` | yes | yes | Same |
+| `SET LENGTH n`, `SET TABS`, `SET UPLOW`, `SET NO TALK` | yes | yes | Same |
+| `SET LENGTH=40` | yes: in a command, `=` and comma are blanks (CP p. 3) | yes: the same rule (*Macro Programming*, 1.2) | Same |
+| `SET TERMINAL ...` | yes | no (SW has `SHOW TERMINAL`) | NIH only |
+| `SET BACK` | 1978; in 1980 `BACK` is an option of `SHOW TERMINAL` | `SHOW BACK` | to check |
+| `SET DELTA` | not found in the 1980 manuals; 1978 only | no | 1978 only |
+| `SHOW COUNT`, `SHOW PORT`, `SHOW TIME`, `SHOW SIZE`, `SHOW COLUMNS`, `SHOW STATUS`, `SHOW LENGTH` | yes | yes | Same |
 
 ## Short forms
 
-NIH's Appendix A (page 101) pairs each word with its short form; the
-pairs below were checked against the page image.
+NIH 1980 lists fixed short forms (RH pp. 133-136, checked against the page
+images). One in parentheses in its list, such as `(C)` for COLLECT, is
+valid only where a command is expected.
 
 SuperWylbur's rule is different: a word may be cut anywhere between its
-minimum abbreviation and its full length (JUS, JUST, JUSTI). So most NIH
-short forms are also valid SuperWylbur truncations (INS for INSERT, whose
-minimum is I; UPP for UPPER, minimum UP; KEY for KEYWORD, minimum K).
+minimum abbreviation and its full length (JUS, JUST, JUSTI).
 
-| NIH short form | NIH meaning | SuperWylbur meaning | Class |
+The two lists were compared by program, and the result checked by eye.
+These NIH short forms could mean
+another word in SuperWylbur:
+
+| Short form | NIH 1980 meaning | SuperWylbur meaning | Class |
 |---|---|---|---|
-| `SH` | SHOW | SHORT (SHOW is `SHO`) | **Conflict** |
-| `OUT` | OUTPUT | OUTCLASS | **Conflict** in job operands |
-| `REM` | REMEMBER and REMOTE | REMOTE | Conflict only for REMEMBER, an NIH-only option of FIND |
-| `NUM` | NUMBER, and NUMBERED | NUMBER (NUMBERED is `NUMD`) | Conflict only as the COLLECT option |
-| `B` | BOX | BACKWARD | Operands of different commands; to check |
-| `C` | COLLECT (a command) | CURRENT (a line) | Different places in a command: none |
-| `COL` | COLLECT, and COLUMN(S) | COLLECT (COLUMNS is `COLS`) | Conflict only where a column keyword is allowed |
-| `CUR` | CURRENT | a truncation of CURRENT, and also CURSORPOSN | Same in a range |
-| `INIT` | INITIALS | INITIAL | NIH-only operand; none in practice |
-| `BKSP`, `CTL` | BACKSPACE, CONTROL | `BSP`, `CNTL` | NIH only (add as synonyms) |
-| `DEN`, `DISC`, `ESC`, `FAST`, `FOR`, `FF`, `IGN`, `NODISC`, `NOF`, `SLOW`, `SUP` | NIH-only words, or FASTLIST and SLOWLIST | not defined | NIH only |
-| ACC, AFT, ALI, BEF, CEN, CH, CLR, DEL, DSN, DSNS, EXC, FET, IND, INS, JUS, KEY, L, LEN, LEV, LOC, LOW, MAR, MER, MOD, NOL, OFF, OPER, OPR, PRE, PRT, PUN, REP, RET, RTN, SCR, SP, SUG, TERM, UNN, UPP, VOL, WID; F and L as FIRST and LAST; the not sign for NOT | the word | the same word | Same |
+| `R` | REPLACE, as a command | RETRY, as a command | **Conflict**: 4 |
+| `SH` | SHOW, as a command | SHORT, an option of COPY; SHOW is `SHO` | None: different places |
+| `OUT` | OUTPUT, an option of job commands | OUTCLASS, in the table of abbreviations but in no command's syntax | None found |
+| `P`, `S`, `T`, `D` | POINT, SPLIT, TYPE, DELETE, as commands only | POSITIONAL, SECONDS, TEMPORARY, DESCENDING or DIRECTORY, all options | None: different places |
+| `E` | END (a line) | END, or EOL in a pattern | None: different places |
+| `LET` | not short for anything; LET assigns a variable, also in a pattern | LETTER in a pattern | None if `LET` followed by a variable is the assignment |
+| `COM` | COMMON | COMPARE, COMPLEMENT | None: different places |
+| `INT` | INTEGER | INTACT, INTERSECTION | None: different places |
+| `CONT` | CONTENT, CONTINUE | CONTINUATION, CONTINUE | None: different places |
+| `CENT` | CENTSIGN, a pattern | CENTER, CENTRAL | None: different places |
+| `DIS` | DISCOUNT, an option | DISPLAY, a command | None: different places |
+| `MIN`, `PROC`, `AUTO`, `LOCAL` | MINIMUM, PROCEDURE, AUTOMATIC, CENTRAL | MINUTES, PROCLIB, AUTOLOG or AUTOMATIC, LOCAL | None: different places |
+
+Two conflicts seen in the 1978 list are gone in 1980: `NUM` is now only
+NUMBER (NUMBERED is `NUMD`, as in SuperWylbur), and `REM` is only REMOTE
+(REMEMBER is `REMEM`).
+
+NIH short forms that SuperWylbur's rule does not produce, such as `BKSP`,
+`CTL`, `XEQ`, `RCV` and `PV`, can be added as synonyms.
 
 ## Procedures (macros)
 
-NIH's 1978 manual does not describe procedures. NIH documented them
-later in *Wylbur Command Procedures* (NIH Computer Center, December
-1980), which is cited in the literature but is not on line; NIH's 2002
-*Quick Introduction* says only that the facility exists. NIH's own
-procedure syntax therefore cannot be compared yet.
+NIH 1980: *Command Procedures*. SuperWylbur: *Macro Programming and User
+Panels*. Both are complete languages with expressions, functions,
+structured statements, string scanning and debugging aids. They were
+designed apart, and this is where the two editors differ most.
 
-The nearest available relative is the preprocessor in Argonne's *WYLBUR
-Reference Manual* (ANL-AMD-TM-294, April 1977, on OSTI). Argonne took
-its WYLBUR from SLAC and Stanford; its preface says the NIH MVT version
-was installed at SLAC in 1970 and that some extensions were first
-written at NIH and Columbia, without saying which. So the table below
-compares the Stanford/Argonne preprocessor, not NIH's procedures.
+| Feature | NIH 1980 | SuperWylbur 4.3 | Class |
+|---|---|---|---|
+| Running one | `EXECUTE range [WITH argument]` | `CALL`; `EXECUTE` runs a single line | Same for `EXECUTE line`; `EXECUTE range` is NIH only |
+| How it runs | statements are compiled first; commands stay text | command by command | Different |
+| Comment | `%` to the end of the line | `*` or `COMMENT`, as a command | **Conflict**: 8 |
+| Continuation | `%%` at the split | a character that the user picks with `SET CONTINUATION` | **Conflict**: 8 (`%%` is a substitution in SuperWylbur) |
+| Substitution in a command | `!(expr)`; quoted `!!(expr)` | `%(expr)`; quoted `%%(expr)` | **Conflict**: 8 |
+| Variable names | begin with a period: `.N` | begin with a letter: `N` | **Conflict**: 8 |
+| Function names | no period: `SQRT(.N)` | begin with a period: `.ACCOUNT` | **Conflict**: 8 |
+| Declaration | required: `VARIABLE`, `CONSTANT`; STRING, REAL, NUMBER, INTEGER, BOOLEAN | none; `GLOBAL` for a global variable | NIH only |
+| Scope | local, common, global | local, global | `COMMON` is NIH only |
+| Assignment | `LET .N = 5` | `LET N = 5` | Same, but for the name |
+| Comparison | `EQ`, `NE`, `LT`, ..., or `=`, `<`, ... | `.EQ`, `.LT`, ..., or `=`, `<`, ... | The symbols are the same; the bare words are NIH only |
+| Logical operators | `AND`, `OR`, `XOR`, `NOT` | `.AND` or `&`, ... | The bare words are NIH only |
+| Remainder | `MOD` | `.MOD` | Different forms |
+| `5/2` | 2 (both are integers); `5.0/2` is 2.5 | 2.5 | **Conflict**: 8 |
+| `5//2`, `2**3`, concatenation by juxtaposition | yes | yes | Same |
+| Labels | `@NAME` or `@NAME:`; `GO TO @NAME` | `-NAME;` or `LABEL NAME;`; `GO TO %NAME` | Different forms; `%`: 8 |
+| `IF` | `IF expr THEN statement; ELSE statement` | `IF (expr) command`, then `THEN`, `ELSE` as commands | Same for `IF (expr) THEN ...` |
+| Group | `BEGIN` ... `END`, or braces | `DO` ... `END` | Different words |
+| Selection | `CASE` ... `ENDCASE` | `SELECT`, `WHEN`, `OTHERWISE` | Different words |
+| Loops | `WHILE expr DO`, `UNTIL expr DO`, `REPEAT`, `LOOP .I FROM a TO b BY c DO`, `FOREVER` | `DO WHILE (expr)`, `LOOP USING i FROM a TO b BY c` | Different forms |
+| `EXIT`, `NEXT` | yes | yes | Same |
+| Internal procedures | `PROCEDURE @NAME(...)`, `CALL`, `RETURN` | no; `CALL` runs another macro | `CALL @NAME` is NIH only |
+| Terminal input | `REQUEST` | `DEMAND`; user panels | Different words |
+| `SCAN POSITIONAL`, `SCAN KEYWORD` | yes | yes | Same purpose; operands to compare |
+| Pattern test | functions `MATCH`, `MATCHA` | command `MATCH (pattern) (expr) command` | Different |
+| Errors and attention | `HANDLE ERROR`, `HANDLE BREAK`, `IN ... ` | `SET EXIT ERROR`, `SET EXIT ATTENTION`, `SIGNAL` | Different words |
+| Debugging | `PAUSE`, `STEP`, `GO`, `SET TRACE`, `SET PAUSE` at a line, `SHOW LOCALS` | `PAUSE`, `CALL ... STEP`, `GO`, `SET TRACE`, `SHOW LOCALS` | Mostly the same words |
+| User-defined commands | `SET COMMAND` | `SET COMMAND` | Same purpose; form to compare |
+
+### The Stanford kind of procedure
+
+NIH's 1978 manual does not describe procedures. The nearest thing to what
+came before NIH Extended WYLBUR is the preprocessor in Argonne's 1977
+manual. Argonne took its WYLBUR from SLAC and Stanford; its preface says
+the NIH MVT version was installed at SLAC in 1970 and that some extensions
+were first written at NIH and Columbia, without saying which.
 
 | Feature | Argonne 1977 (Stanford) | SuperWylbur 4.3 | Class |
 |---|---|---|---|
@@ -177,68 +287,82 @@ compares the Stanford/Argonne preprocessor, not NIH's procedures.
 | Terminal input | `READ` | functions and user panels | Argonne only |
 | Hex constants | `N'FFF'`, `W'FFF'`, `S'C8C9'` | `HEX` in CHANGE; others to check | to check |
 
-What this suggests for one grammar: the Stanford/Argonne preprocessor is
-an add-on to the command language (text substitution, a few SET commands
-and IF), while SuperWylbur's is a full macro language. Most of the
-Stanford forms can be accepted beside SuperWylbur's, as before by the
-words used: `SET VALUE`, `READ`, the relops `LT` and `GT` inside IF's
-parentheses, and `EXEC n` inside an execute file. The one real choice is
-the substitution character: a procedure that set its own escape character
-needs either `SET ESCAPE` support or conversion. Whether NIH's 1980
-procedures follow Stanford's model is not known until that manual is
-found.
+It is an add-on to the command language: text substitution, a few SET
+commands and IF. The 1980 *Command Procedures* manual describes a
+different language, not an extension of this one: it compiles its
+statements, declares its variables, and has a fixed substitution
+character. An old procedure that set its own escape character needs either
+`SET ESCAPE` support or conversion.
 
 ## The conflicts, and whether the grammar can settle them
 
-1. **Instance lists**, `'C' (2)` and `'X' (1,3) IN ALL`. In SW,
-   parentheses group parts of a pattern (`DIGIT AND NOT ('8' OR '9')`),
-   and a string followed by a group is concatenation. If SW never puts a
-   bare integer or integer range inside pattern parentheses, then
-   `( integer {, integer | integer/integer} )` right after a string or its
-   columns can mean instances in both dialects, and anything else in
-   parentheses is grouping.
-2. **FIND**. NIH `FIND DSNAMES` and `FIND DSNAME=` find data sets; SW
-   `FIND` searches the text. If DSNAME and DSNAMES are not pattern words
-   in SW, then `FIND DSNAMES ...` and `FIND DSNAME=...` can mean the NIH
-   command in both dialects, and every other `FIND` the SW one.
-3. **SAVE name, USE name**. NIH puts the data set name right after the
-   command; SW uses `INTO` and `FROM`, and keeps the bare word for
-   keywords (`SAVE REMOVE`, `USE ... DEFAULT`) and for temporaries after
-   `TEMP`. Since SW's documented syntax never has a bare data set name
-   there, one grammar can take one: a word that is not one of the
-   command's keywords is a data set name. A data set whose name is also a
-   keyword (one called REMOVE) needs `INTO` or `FROM`, as in SW.
-4. **The short forms SH and OUT**, and perhaps REM for REMEMBER and NUM
-   for NUMBERED. These cannot be settled by grammar: the same word stands
-   in the same place with a different meaning. They are the only real
-   dialect choices found. Either keep SW's meanings and let an NIH table
-   of short forms map `SH` to SHOW and `OUT` to OUTPUT, or require the
-   longer forms (`SHO`, `OUTP`) in both.
-5. **keyword=value**. NIH writes `ACCOUNT=aaaa` and `SET LENGTH=40`; SW
-   writes `ACCOUNT acct` and `SET LENGTH n`, but also `MARKER=`,
-   `INDENT=` and `LENGTH=` in ALIGN and JUSTIFY, and `user=bobby` in
-   FETCH. Accepting both `KEYWORD value` and `KEYWORD=value` for every
-   operand settles it, unless `=` means something else in some operand.
+The first four can't be settled by the grammar: both editors accept the
+same text and do different things.
+
+1. **NOT, AND and OR between strings.** In NIH, outside `PATTERN ( )`,
+   they apply to lines. In SuperWylbur they always apply to the text
+   being matched, and lines are combined with COMPLEMENT, INTERSECTION and
+   UNION. This is the serious one: `DELETE NOT 'Cancer' IN ALL`, an example
+   in NIH's 1978 manual, deletes the lines without that word in NIH, and in
+   SuperWylbur would delete almost every line. (`PATTERN(NOT x)` in NIH
+   means what `NOT x` means in SuperWylbur.) The order of operations
+   differs too: concatenation comes before AND and OR in NIH, and after
+   them in SuperWylbur, so `DIGIT OR LETTER '.'` groups differently.
+2. **BLANK, BLANKS and PUNCTUATION** match different characters.
+3. **`TO HEX n`** in CHANGE: `n` is a column in NIH, and a hexadecimal
+   string in SuperWylbur. Without a number it can only be NIH's.
+4. **`R` as a command**: REPLACE in NIH, RETRY in SuperWylbur.
+
+The grammar can settle these:
+
+5. **FIND.** NIH has only `FIND DSNAMES`, which finds data sets;
+   SuperWylbur's `FIND` searches the text. DSNAME and DSNAMES are not in
+   SuperWylbur's list of patterns, so `FIND DSNAMES ...` can mean the NIH
+   command, and every other `FIND` the SuperWylbur one.
+6. **1978 instance lists**, `'C' (2)` and `'X' (1,3) IN ALL`. NIH replaced
+   them with ordinals, which SuperWylbur has too. If they are wanted at
+   all, a list of integers in parentheses right after a string or its
+   columns can't be a pattern.
+7. **1978 `SAVE name` and `USE name`.** NIH replaced these with `SAVE AS`
+   and `USE FROM`. If they are wanted, a word that is not one of the
+   command's keywords is a data set name.
+
+Procedures are a case of their own:
+
+8. **`%`, the leading period, and integer division.** `%` starts a comment
+   in NIH and a substitution in SuperWylbur. A name that begins with a
+   period is a variable in NIH and a function in SuperWylbur. A parser
+   can't tell which is meant from one line, but it does not have to, if
+   each procedure says which language it is in.
+
+Not a conflict after all: `KEYWORD=value` beside `KEYWORD value`. Both
+editors treat `=` and comma as blanks in commands (except in expressions).
 
 ## Answer so far
 
-The two dialects can coexist almost entirely in one grammar. Every NIH
-1978 command is the same in SuperWylbur, absent from it (and so free to
-add), or different in a way a parser can recognize from the words used:
-instance lists, `FIND DSNAMES`, SAVE and USE with a bare name, and `=`.
-Only a few short forms (`SH`, `OUT`, perhaps `REM` and `NUM`) mean
-different things in the same place. They are the whole case for a
-run-time option, and a small one: a table of short forms, chosen per user
-or per macro, covers them without a separate NIH mode.
+Most commands can share one grammar: they are the same in both, or use
+different words for the same thing, or exist in only one. NIH's 1980
+version is closer to SuperWylbur than the 1978 version was: ordinals
+replaced instance lists, `USE FROM` replaced `USE name`, and `NUM` and
+`REM` no longer clash.
+
+But the 1980 manuals also show differences that one grammar can't cover.
+A bare `NOT` or `AND` selects different lines, `BLANK` and `PUNCTUATION`
+match different characters, and `R` is a different command. So a setting
+is needed that says which meaning applies, and it has to cover ranges and
+patterns, not only a table of short forms. The unambiguous forms can work
+under either setting: NIH's `PATTERN ( )`, and SuperWylbur's COMPLEMENT,
+INTERSECTION and UNION.
+
+Procedures need the same choice for each procedure, not for each session,
+so that a user can run old ones of both kinds.
 
 Still to check:
 
-- that SW never puts a bare integer in pattern parentheses, and has no
-  pattern word DSNAME or DSNAMES;
-- whether SW accepts `=` in every `KEYWORD value` operand;
-- whether SW's COPY can take lines from a saved data set;
-- what NIH's rewritten WYLBUR changed, and which NIH manuals describe it
-  rather than the original.
-- NIH's *Wylbur Command Procedures* (December 1980): find a copy, and
-  compare it with the procedures section; it may describe the original
-  NIH WYLBUR rather than the rewrite.
+- the form of a repeated replacement in SuperWylbur's CHANGE;
+- the options of COMPARE, MERGE, SORT, POSITION, PAGINATE and the data set
+  and job commands, one by one;
+- *Document Formatting* against SuperWylbur's *Document Preparation*: the
+  marker commands;
+- the functions of the two procedure languages, one by one;
+- what NIH changed after 1980.
