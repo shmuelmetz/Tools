@@ -27,8 +27,8 @@ Sources:
 - NIH 1980: eight manuals, NIH Computer Center, December 1980:
   *Fundamentals*, *Fundamentals Reference Handbook*, *General Editing*
   (GE), *Document Formatting*, *Batch Processing* (BP), *Command
-  Procedures* (CP), *Reference Handbook* (RH) and *Master Index*. Andi
-  Tepper supplied scans. References below are to printed page numbers.
+  Procedures* (CP), *Reference Handbook* (RH) and *Master Index*.
+  References below are to printed page numbers.
   The Reference Handbook gives the syntax of every command as a diagram.
 - NIH 1978: *WYLBUR Reference Manual*, Computer Center Branch, Division of
   Computer Research and Technology, National Institutes of Health,
