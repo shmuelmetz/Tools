@@ -60,8 +60,8 @@ sets, so neither adds to the syntax compared here. What NIH changed after
 
 ## Ranges
 
-NIH 1980: RH pp. 91-95, GE pp. 38-55. SuperWylbur: *Text Editing*,
-chapter 7.
+NIH 1980: RH pp. 91-96, GE pp. 38-58. SuperWylbur: *Text Editing*,
+chapter 7, and *Command Guide*, "range" (the full syntax).
 
 | Form | NIH 1980 | SuperWylbur 4.3 | Class |
 |---|---|---|---|
@@ -72,22 +72,69 @@ chapter 7.
 | `'string' IN range`; `'string'` with no `IN` | yes | yes | Same |
 | Either quote, doubled to include it | yes | yes | Same |
 | Columns: `'INTEGER' 10/30`, `'NIH' 15` | yes, and `LAST-5` | yes | Same; relative columns are NIH only |
-| Ordinals: `1ST OF 'X'`, `2ND/5TH`, `-1ST/1ST AFTER 'X'`, `BEFORE` | yes | yes | Same |
-| `EVERY 2ND`, `EVERY 2ND START 1ST` | yes | yes | Same |
+| Ordinals: `1ST OF 'X'`, `2ND, 5TH/7TH OF 'X'`, `-1ST/1ST AFTER 'X'`, `3RD BEFORE 'X'` | yes | yes | Same |
+| `IN` for `OF` after an ordinal: `1ST IN 'X'` | yes | not in the syntax | NIH only |
+| A series with `BEFORE` | descending ordinals, giving lines in ascending order: `3RD/1ST BEFORE 'X'`. `1ST/3RD BEFORE 'X'` is an error | ascending ordinals, giving lines in reverse order: `0TH/100000TH BEFORE LAST` lists a whole file backwards. Descending ordinals are not described | Different forms, no conflict |
+| `EVERY 1ST BEFORE 4` | allowed; the order is not stated | lines 3, 2, 1 | to check |
+| `EVERY 2ND`, `EVERY 2ND OF 'X'` | yes | yes | Same |
+| `EVERY 2ND START 1ST OF ALL` | yes | yes | Same |
+| `EVERY 2ND START 1ST OF 'X'` | START takes only an ordinal, counted among the lines being chosen: every other line that contains X, from the first | START takes a whole search | **Possible conflict**: 9 |
+| `EVERY 2ND OF 'X' START 1ST OF 'Y'` | no | yes, by the syntax | SW only |
 | `EVERY` with a first and last ordinal | `WITHIN 1ST/9TH` | `BETWEEN 1ST/9TH` | Different words, no conflict |
 | `NOT 'string'` | lines that do **not** contain the string (also in 1978) | lines that contain some characters other than the string | **Conflict**: 1 |
 | `'A' AND 'B'` | lines that contain both | one piece of text that is both | **Conflict**: 1 |
 | `'A' OR 'B'` | lines that contain either | text that is either | Same lines in simple cases; see 1 |
-| `COMPLEMENT`, `INTERSECTION`, `UNION`, `SET ( )` | no | yes: the line operators | SW only |
+| `COMPLEMENT`, `INTERSECTION`, `UNION`, `SET ( )` | no | yes: the line operators. The *Command Guide* also allows plain parentheses; *Text Editing* requires `SET` | SW only |
 | Several content tests: `'A' IN 'B' IN 1/50` | yes | yes (`search IN search`) | Same |
 | `PLUS` joins ranges; `LINES ( range )` | yes | no | NIH only |
 | `BACKWARDS` | yes | no; SW gets the effect with `BEFORE` | NIH only |
-| `FLAGGED`, `UNFLAGGED` | yes | no (SW has `REVISED`) | NIH only |
+| Changed lines | `FLAGGED`, `UNFLAGGED`: selectors, which combine with others | `REVISED`: stands in place of line numbers | Different words, no conflict |
 | `SPLIT`: match text split between two lines | yes | no | NIH only |
 | Column extractor: `range COLUMNS 1/10` | yes | yes | Same |
 | Source: `ACTIVE name`, `TEXT`, `SCRIPT` | yes | `TEMPORARY name`, `TEXT`, `SCRIPT` | Different words, no conflict |
 | Source: a saved data set: `LIST FROM dsname ON vol` | yes | yes; `DSNAME` may replace `FROM` | Same |
 | Instances of lines: `'INTEGER' (1,3,5/10) IN ALL` | no; 1978 only | no | 1978 only: 6 |
+
+### SuperWylbur's associative ranges in full
+
+Restated from the *Command Guide*, with what *Text Editing*'s examples add.
+Brackets mean optional, bars mean or, and braces mean any number of times.
+
+```
+range      = [lines | REVISED | search {IN search} [IN lines]]
+             [COLUMNS columns] [working-file] [USE from-ref]
+search     = instances OF base
+           | instances AFTER base
+           | instances BEFORE base
+           | EVERY instance [OF base] [START search]
+           | EVERY instance BETWEEN instance/instance OF search
+           | EVERY instance BEFORE base
+           | boolean
+base       = search | lines
+boolean    = find | COMPLEMENT boolean | boolean INTERSECTION boolean
+           | boolean UNION boolean | [SET] ( boolean )
+find       = pattern [columns]
+instances  = one or more of: instance, instance/instance
+instance   = an integer, which may be zero or negative, with ST, ND, RD or TH
+columns    = one or more of: column, column/column
+column     = an integer, FIRST, LAST or END
+```
+
+COMPLEMENT, INTERSECTION and UNION combine sets of lines, in that order of
+precedence; `SET ( )` overrides it. So `'A' UNION 'B' INTERSECTION 'C'` is
+the lines with A, and the lines with both B and C.
+
+The *Command Guide*'s own syntax is narrower than *Text Editing*'s
+examples. It doesn't cover these:
+
+- after OF, AFTER and BEFORE it allows only a `find`, but the examples have
+  `1ST AFTER 1ST OF 'DATE'`, `EVERY 1ST BEFORE 4`, `BEFORE LAST` and
+  `OF ALL`;
+- it shows no zero or negative ordinals, but `-1ST/1ST AFTER 'DATE'` and
+  `0TH/100000TH BEFORE LAST` are examples;
+- it shows INTERSECTION only between two finds, but an example has
+  `COMPLEMENT 'A' INTERSECTION 'B' UNION 'C'`;
+- it makes `OF` part of `EVERY`, but `EVERY 2ND` alone is an example.
 
 ## Patterns
 
@@ -103,6 +150,7 @@ NIH 1978 had no patterns.
 | `PUNCTUATION` | includes `[ ] { }` | includes `+ - * /`, and not `[ ] { }` | **Conflict**: 2 |
 | One character of a set | `ONE 'abc'` | `SOME 'abc'` | Different words, no conflict |
 | `DIGITS`, `LETTERS`, `BOS`, `EOS`, `SPACE`, `SPACES`, `DASH` | not in GE's list | yes | SW only |
+| `BULLET`, `PARAGRAPH`, `SECTION`, `UNPRINTABLE`, `UNDERSCORED` | not compared | yes; the site's system programmer defines PARAGRAPH and SECTION | to check |
 | `DELIMITER`, `JUSTIFIED 'string'`, names of characters (`TILDE`, `TAB`, `LEFTSQUARE`, ...) | yes | a few, under other names (`LBRACKET`) | NIH only |
 | Hexadecimal | `#'AD'` | `HEX AD`, `HEX #AD` | Different forms, no conflict |
 | Repetition: `*3`, `*2/7`, `*1/INFINITY` | yes, longest match | yes, longest match, no backing up | Same |
@@ -166,7 +214,7 @@ NIH 1980: RH pp. 8-11, GE chapter on CHANGE.
 | `SET PREFIX`, `SET VOLUME`, `SHOW VOLUME`, `SHOW DSNAMES` | yes | yes | Same |
 | `FIND DSNAMES [LIKE x] [ON vol] [CURRENT] [PAST] [REMEMBER or FORGET] [FORGOTTEN]` | yes: finds data sets, including migrated ones; the only `FIND` command | `FIND` searches the *text* for a pattern; data sets are found by `FINDDSN` and `SHOW DSNAMES ... PAST` | **Conflict**, settled by the grammar: 5 |
 | `RETRIEVE` (a migrated data set), `FORGET` | yes | `RETRIEVE` | Same purpose |
-| Data set passwords | `SET KEYWORD`, `KEYWORD` | `SET PROTECT` | NIH only |
+| Data set passwords | `SET KEYWORD`, `KEYWORD` | `SET PROTECT`; `PASSWORD string` with a data set name | Different words, no conflict |
 
 ## Jobs and output
 
@@ -213,7 +261,8 @@ another word in SuperWylbur:
 | `R` | REPLACE, as a command | RETRY, as a command | **Conflict**: 4 |
 | `SH` | SHOW, as a command | SHORT, an option of COPY; SHOW is `SHO` | None: different places |
 | `OUT` | OUTPUT, an option of job commands | OUTCLASS, in the table of abbreviations but in no command's syntax | None found |
-| `P`, `S`, `T`, `D` | POINT, SPLIT, TYPE, DELETE, as commands only | POSITIONAL, SECONDS, TEMPORARY, DESCENDING or DIRECTORY, all options | None: different places |
+| `P`, `S`, `D` | POINT, SPLIT, DELETE, as commands only | POSITIONAL, SECONDS, DESCENDING or DIRECTORY, all options | None: different places |
+| `T` | TYPE, as a command only | TYPE as a command; TEMPORARY as an option | Same as a command |
 | `E` | END (a line) | END, or EOL in a pattern | None: different places |
 | `LET` | not short for anything; LET assigns a variable, also in a pattern | LETTER in a pattern | None if `LET` followed by a variable is the assignment |
 | `COM` | COMMON | COMPARE, COMPLEMENT | None: different places |
@@ -335,6 +384,13 @@ Procedures are a case of their own:
    can't tell which is meant from one line, but it does not have to, if
    each procedure says which language it is in.
 
+One is unsettled, because SuperWylbur's manuals don't describe the case:
+
+9. **`EVERY 2ND START 1ST OF 'X'`.** NIH counts only lines that contain X.
+   In SuperWylbur's syntax `1ST OF 'X'` is the search that START takes, so
+   the lines counted could be all lines, from the first that contains X.
+   The only example uses `OF ALL`, where the two readings agree.
+
 Not a conflict after all: `KEYWORD=value` beside `KEYWORD value`. Both
 editors treat `=` and comma as blanks in commands (except in expressions).
 
@@ -359,6 +415,7 @@ so that a user can run old ones of both kinds.
 
 Still to check:
 
+- `EVERY` with `START` or `BEFORE` (conflict 9, and the table of ranges);
 - the form of a repeated replacement in SuperWylbur's CHANGE;
 - the options of COMPARE, MERGE, SORT, POSITION, PAGINATE and the data set
   and job commands, one by one;
