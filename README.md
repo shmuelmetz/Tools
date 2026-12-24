@@ -9,16 +9,24 @@ for site-specific defaults; no personal paths are hardcoded.
 
 ### webzip (ooRexx)
 
-Recursively scan HTML files for linked local resources (href, src, link)
-and output a file list suitable for piping to zip.
+List the local files that a set of web pages needs, by following their
+links (`href`, `src`, `srcset`, `poster`, and `url()` and `@import` in
+style sheets), for piping to zip. Links that lead to no file are reported
+on standard error. A file that only a script names is not found. Written
+by Claude (Opus 5.6), generalized from an OS/2 script by the author. Needs
+ooRexx 5.0 or later; `src/webzip.cls` has the details, and its routines
+can be used from other programs.
 
 ```
-webzip [master.html ...] | zip -@9 output.zip
+rexx src/webzip.rex [page.html ...] | zip -@9 output.zip
 ```
 
 Environment:
-- `WEB_ROOT` — local root of web project
-- `WEB_MASTERS` — space-separated top-level HTML entry points
+- `WEB_ROOT` — top directory of the web site (optional): links that start
+  with `/` are followed from there, and links to files outside it are
+  refused
+- `WEB_MASTERS` — the pages to start from if none is given, separated by
+  blanks, relative to `WEB_ROOT`
 
 ### mkusb (ooRexx, Windows)
 
@@ -82,6 +90,35 @@ Needs ooRexx 5.0 or later (`json.cls`).
 ```
 groupsio2mbox file.json [file.json ...]
 ```
+
+### Baen-Extractor (ooRexx, Windows)
+
+Extract each book in a Baen Free Library archive to a zip file of its
+own. See [its README](Baen-Extractor/README.md).
+
+### BookSource (ooRexx, BSF4ooRexx)
+
+`BookSource/BookSource.cls`, classes that list, import and export books
+through one interface, whether they are in a directory tree, a zip
+archive or an online catalog. Needs BSF4ooRexx and a Java runtime. Not
+yet tested against a live BSF4ooRexx installation.
+
+### Implementation-Details (REXX)
+
+Report which REXX interpreter is running, on what system, and its default
+command environment. Works with any REXX. See
+[its README](Implementation-Details/README.md).
+
+### PriorityQueue (ooRexx)
+
+`next-pending.rex` prints the first entry in a queue file that has not
+been marked done, so that a script can resume where it stopped. See
+[its README](PriorityQueue/README.md).
+
+### Set-Accessibility (PowerShell, Windows 11)
+
+Make the scroll bars wider and the mouse pointer larger. See
+[its README](Set-Accessibility/README.md).
 
 ### Moved: editor macros, ISPF and TSO/E
 
@@ -499,6 +536,9 @@ were at the release tags. Written by Claude (Opus 5.5).
 
 ## Comparisons
 
+- `ISPF-LPEX-mapping/ISPF-LPEX-mapping.bib`: a BibTeX bibliography of
+  IBM's documentation of the LPEX and ISPF editors. The comparison is in
+  [ISPF-IDz-mapping](https://github.com/shmuelmetz/ISPF-IDz-mapping).
 - [Wylbur-NIH-SuperWylbur](Wylbur-NIH-SuperWylbur/README.md): the command
   syntax of NIH WYLBUR (1978) and SuperWylbur 4.3, command by command,
   with the conflicts between them.
