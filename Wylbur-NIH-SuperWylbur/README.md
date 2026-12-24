@@ -76,7 +76,7 @@ chapter 7, and *Command Guide*, "range" (the full syntax).
 | Ordinals: `1ST OF 'X'`, `2ND, 5TH/7TH OF 'X'`, `-1ST/1ST AFTER 'X'`, `3RD BEFORE 'X'` | yes | yes | Same |
 | `IN` for `OF` after an ordinal: `1ST IN 'X'` | yes | not in the syntax | NIH only |
 | A series with `BEFORE` | descending ordinals, giving lines in ascending order: `3RD/1ST BEFORE 'X'`. `1ST/3RD BEFORE 'X'` is an error | ascending ordinals, giving lines in reverse order: `0TH/100000TH BEFORE LAST` lists a whole file backwards. Descending ordinals are not described | Different forms, no conflict |
-| `EVERY 1ST BEFORE 4` | allowed; the order is not stated | lines 3, 2, 1 | to check |
+| `EVERY 1ST BEFORE 4` | allowed; the manual doesn't state the order | lines 3, 2, 1 | Unsettled |
 | `EVERY 2ND`, `EVERY 2ND OF 'X'` | yes | yes | Same |
 | `EVERY 2ND START 1ST OF ALL` | yes | yes | Same |
 | `EVERY 2ND START 1ST OF 'X'` | START takes only an ordinal, counted among the lines being chosen: every other line that contains X, from the first | START takes a whole search | **Possible conflict**: 9 |
@@ -151,7 +151,7 @@ NIH 1978 had no patterns.
 | `PUNCTUATION` | includes `[ ] { }` | includes `+ - * /`, and not `[ ] { }` | **Conflict**: 2 |
 | One character of a set | `ONE 'abc'` | `SOME 'abc'` | Different words, no conflict |
 | `DIGITS`, `LETTERS`, `BOS`, `EOS`, `SPACE`, `SPACES`, `DASH` | not in GE's list | yes | SW only |
-| `BULLET`, `PARAGRAPH`, `SECTION`, `UNPRINTABLE`, `UNDERSCORED` | not compared | yes; the site's system programmer defines PARAGRAPH and SECTION | to check |
+| `BULLET`, `PARAGRAPH`, `SECTION`, `UNPRINTABLE`, `UNDERSCORED` | not in GE's list; its `UNDERSCORE` is the underscore character, not underscored text | yes; the site's system programmer defines PARAGRAPH and SECTION | SW only |
 | `DELIMITER`, `JUSTIFIED 'string'`, names of characters (`TILDE`, `TAB`, `LEFTSQUARE`, ...) | yes | a few, under other names (`LBRACKET`) | NIH only |
 | Hexadecimal | `#'AD'` | `HEX AD`, `HEX #AD` | Different forms, no conflict |
 | Repetition: `*3`, `*2/7`, `*1/INFINITY` | yes, longest match | yes, longest match, no backing up | Same |
@@ -175,7 +175,7 @@ NIH 1980: RH pp. 8-11, GE chapter on CHANGE.
 | Target by ordinal in each line: `2ND OF 'C'`, `EVERY 2ND OF DIGIT` | yes | not among the targets in *Text Editing* | NIH only |
 | Target instance in each line: `'C' (2)` | no; 1978 only | no | 1978 only: 6 |
 | Replacement: quoted string, or several in a row | yes | yes | Same |
-| Replacement repeated: `'ab' * 3` | yes | yes ("repetition") | Same; SW's form to check |
+| Replacement repeated: `'ab' * 3` | yes | yes: *Command Guide*, CHANGE, allows "repetition" of a quoted string, but no manual shows the form | Same purpose; SW's form is not shown |
 | Replacement: counter | `COUNT start increment /limit` | `integer + integer`, `UNTIL` (as in 1978) | Different forms, no conflict |
 | Replacement: the matched text, or part of it | `SAME`, `SAME 2/3` | `STRING`, `SUBSTRING 2/3` | Different words, no conflict |
 | Replacement: `UPPER`, `LOWER` | yes, with columns | yes, plus `UNDERLINE` | Same |
@@ -202,7 +202,7 @@ NIH 1980: RH pp. 8-11, GE chapter on CHANGE.
 | `NUMBER line BY n` | yes | yes, plus `AT` | Same |
 | `SPLIT`, `JOIN`, `FLAG`, `MAP` | yes | no such commands (MODIFY splits and joins lines) | NIH only |
 | `VIEW`, `FORWARD`, `BACKWARD` (screen display by lines) | yes | `EDIT` and `FSE`, a full-screen editor | Different |
-| `CLEAR TEXT` | yes | `CLEAR` | Same in effect (to check) |
+| `CLEAR TEXT` | yes | yes (`CLEAR` needs an operand) | Same |
 
 ## Data sets
 
@@ -227,7 +227,8 @@ NIH 1980: *Batch Processing*. Options were not compared one by one.
 | `ROUTE job` | a command in 1978; in 1980 only an option of the job commands | yes | Same as 1978 |
 | `LIST OFFLINE`, `PUNCH` | yes | yes | Same command; options differ |
 | Accounting and site options: `BOX`, `ACCOUNT`, `INITIALS`, `DISCOUNT`, `QUICK`, `OUTPUT dest`, `REMOTE dest`, `CENTRAL`, `FORMS`, `TRAIN` | yes | SW has `ACCOUNT acct`, `REMOTE dest`, `FORMS n`, `ROOM room` | Same for `ACCOUNT`, `REMOTE` and `FORMS`; the rest NIH only |
-| `SET JOB`, `SET BATCH` | yes | `SET BATCH` | to check |
+| `SET BATCH` (defaults for jobs submitted later) | yes | yes | Same purpose; options differ |
+| `SET JOB job` (changes a job already submitted: HOLD, GO, routing, NOTIFY, PRIORITY, ...) | yes (BP p. 47) | no; `HOLD`, `RELEASE` and `ROUTE` are commands | NIH only |
 | `SET LEVEL`, `SET DISCOUNT`, `SET QUICK`, `SET BOX`, `SHOW RUN`, `SHOW PRINT` | not found in the 1980 manuals; 1978 only | no, except `SHOW RUN` | 1978 only |
 
 How jobs run on a PC is still an open decision in wylbur.md, so these may
@@ -240,7 +241,7 @@ matter only to a z/OS back end.
 | `SET LENGTH n`, `SET TABS`, `SET UPLOW`, `SET NO TALK` | yes | yes | Same |
 | `SET LENGTH=40` | yes: in a command, `=` and comma are blanks (CP p. 3) | yes: the same rule (*Macro Programming*, 1.2) | Same |
 | `SET TERMINAL ...` | yes | no (SW has `SHOW TERMINAL`) | NIH only |
-| `SET BACK` | 1978; in 1980 `BACK` is an option of `SHOW TERMINAL` | `SHOW BACK` | to check |
+| `SET BACK`, `SHOW BACK` | 1978; in 1980 `SET TERMINAL BACK` and `SHOW TERMINAL BACK` (GE p. 319) | `SET BACK`, `SET NO BACK`, `SHOW BACK` | Same as 1978, and the same effect in all three |
 | `SET DELTA` | not found in the 1980 manuals; 1978 only | no | 1978 only |
 | `SHOW COUNT`, `SHOW PORT`, `SHOW TIME`, `SHOW SIZE`, `SHOW COLUMNS`, `SHOW STATUS`, `SHOW LENGTH` | yes | yes | Same |
 
@@ -333,9 +334,9 @@ were first written at NIH and Columbia, without saying which.
 | Variables | 30 predeclared: `N0`-`N9` integer, `W0`-`W9` line number, `S0`-`S9` string; set by `SET VALUE` | any name, `LOCAL` or `GLOBAL`; set by `LET` | Names fit SW; `SET VALUE` is Argonne only |
 | System values | keyword variables: `DATE`, `JOBNO`, `LENGTH`, `PREFIX`, `USER`, `VOLUME`, `FIRST`, `LAST`, `CURRENT`, ... | functions whose names begin with a period: `.ACCOUNT`, `.WIDTH`, ... (about 160) | Different spelling for the same idea |
 | Conditional | `IF (expr relop expr) command`, relops written `LT`, `GT`, ... | `IF (expression) [THEN] command`, `ELSE`; relops `<` or `.LT`, ... | Same form; the bare relops `LT`, `GT` are Argonne only |
-| Branching and loops | `IF (...) EXEC n`: go to line *n* of the execute file | `GO TO` label, `DO WHILE`, `LOOP FROM ... TO`, `SELECT`/`WHEN`/`OTHERWISE` | SW adds structured statements; `EXEC n` as a branch to check |
+| Branching and loops | `IF (...) EXEC n`: go to line *n* of the execute file | `GO TO` label, `DO WHILE`, `LOOP FROM ... TO`, `SELECT`/`WHEN`/`OTHERWISE` | **Conflict**: 8. `EXECUTE n` in SW runs line *n* of a working data set as one command, and does not branch; `GO TO n` is SW's branch. SW adds structured statements |
 | Terminal input | `READ` | functions and user panels | Argonne only |
-| Hex constants | `N'FFF'`, `W'FFF'`, `S'C8C9'` | `HEX` in CHANGE; others to check | to check |
+| Hex constants | `N'FFF'`, `W'FFF'`, `S'C8C9'` | numbers: `#FFF`, at most 8 digits; strings: the function `.HEXSTR:('C8C9')`; `HEX` in patterns and CHANGE | Different forms, no conflict |
 
 It is an add-on to the command language: text substitution, a few SET
 commands and IF. The 1980 *Command Procedures* manual describes a
@@ -383,7 +384,10 @@ Procedures are a case of their own:
    in NIH and a substitution in SuperWylbur. A name that begins with a
    period is a variable in NIH and a function in SuperWylbur. A parser
    can't tell which is meant from one line, but it does not have to, if
-   each procedure says which language it is in.
+   each procedure says which language it is in. In
+   the Stanford kind of procedure, `EXEC n` goes on from line *n*; in
+   SuperWylbur it runs line *n* of a working data set as one command. The
+   same remedy covers it.
 
 One is unsettled, because SuperWylbur's manuals don't describe the case:
 
@@ -417,7 +421,8 @@ so that a user can run old ones of both kinds.
 Still to check:
 
 - `EVERY` with `START` or `BEFORE` (conflict 9, and the table of ranges);
-- the form of a repeated replacement in SuperWylbur's CHANGE;
+- the form of a repeated replacement in SuperWylbur's CHANGE, which the
+  manuals mention but don't show;
 - the options of COMPARE, MERGE, SORT, POSITION, PAGINATE and the data set
   and job commands, one by one;
 - *Document Formatting* against SuperWylbur's *Document Preparation*: the
