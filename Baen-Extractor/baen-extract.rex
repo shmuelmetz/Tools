@@ -16,7 +16,8 @@
  *     rexx baen-extract.rex [srcDir] [outDir] [dryRun] [verbose] [overwrite]
  *
  * Parameters (all optional, in order):
- *   srcDir     Source directory tree (default: M:\BAEN)
+ *   srcDir     Source directory tree (default: the environment variable
+ *              BAEN_SOURCE, else M:\BAEN)
  *   outDir     Output directory for per-book zips (default: current dir)
  *   dryRun     1 = list books found, don't create zips (default: 0)
  *   verbose    1 = show each file added to each zip (default: 0)
@@ -33,6 +34,9 @@
 call RxFuncAdd 'SysLoadFuncs', 'REXXUTIL', 'SysLoadFuncs'
 call SysLoadFuncs
 
+srcDefault = value('BAEN_SOURCE',, 'ENVIRONMENT')
+if srcDefault = '' then srcDefault = 'M:\BAEN'
+
 /* Dual-mode argument parsing. CALL (path) a, b, c, d, e (this file's    */
 /* preferred invocation, e.g., from session-2026-05-02.rex) gives         */
 /* genuinely separate ARG(n) values -- USE ARG's comma-separated         */
@@ -41,7 +45,7 @@ call SysLoadFuncs
 /* arg1 arg2 ...), only ARG(1) exists -- ooRexx hands the whole tail to  */
 /* it as one string, so that case needs quote-aware splitting instead.   */
 if arg(2, 'Exists') then
-    use arg srcDir = 'M:\BAEN', outDir = (directory()), dryRun = 0, verbose = 0, overwrite = 0
+    use arg srcDir = (srcDefault), outDir = (directory()), dryRun = 0, verbose = 0, overwrite = 0
 else do
     rawArgs = arg(1)
     parse var rawArgs 1 firstCh 2
@@ -56,7 +60,7 @@ else do
     else
         parse var rawArgs outDir rawArgs
     parse var rawArgs dryRun verbose overwrite
-    if srcDir    = '' then srcDir    = 'M:\BAEN'
+    if srcDir    = '' then srcDir    = srcDefault
     if outDir    = '' then outDir    = directory()
     if dryRun    = '' then dryRun    = 0
     if verbose   = '' then verbose   = 0
@@ -86,7 +90,7 @@ if zipBin = '' then do
     if rc = 0 & whereOut.0 > 0 then zipBin = strip(whereOut.1)
 end
 if zipBin = '' & \dryRun then do
-    call emit 'ERROR: zip.exe not found. Install info-zip or use /DRY.'
+    call emit 'ERROR: zip.exe not found. Install info-zip, or set dryRun to 1.'
     exit 1
 end
 
@@ -107,30 +111,23 @@ call emit '  Dry run:' (dryRun = 1)
 call emit ''
 
 /* ── Find book directories ────────────────────────────────────────── */
-/* Strategy: a "book directory" is any directory directly under srcDir
- * that contains at least one .htm/.html or .pdf file.
- * Subdirectories of srcDir that contain only other directories
- * (series groupings) are traversed one level deeper.
- * We do not recurse beyond two levels to avoid false positives.       */
+/* A "book directory" is any directory below srcDir, at any level (the
+ * S option), that directly contains a .htm, .html or .pdf file; a
+ * directory that holds only other directories is a series grouping.
+ * nameCount counts the books with each directory name, ignoring case:
+ * two series can each have a "Volume 1".                              */
 
-bookDirs = .Array~new
+bookDirs  = .Array~new
+nameCount = .Bag~new
 
-call SysFileTree srcDir'\*', topEntries., 'DSO'
+srcFull = .File~new(srcDir)~absolutePath    /* as SysFileTree gives it */
+call SysFileTree srcFull'\*', topEntries., 'DSO'
 do ti = 1 to topEntries.0
     topDir = strip(topEntries.ti)
 
-    /* Does this directory directly contain book files? */
     if dirHasBooks(topDir) then do
         bookDirs~append(topDir)
-    end
-    else do
-        /* Maybe it's a series grouping; check one level down */
-        call SysFileTree topDir'\*', subEntries., 'DSO'
-        do si = 1 to subEntries.0
-            subDir = strip(subEntries.si)
-            if SysFileExists(subDir'\') & dirHasBooks(subDir) then
-                bookDirs~append(subDir)
-        end
+        nameCount~put(translate(filespec('NAME', topDir)))
     end
 end
 
@@ -149,8 +146,12 @@ skipped  = 0
 errors   = 0
 
 do bookDir over bookDirs
-    /* Derive zip name from directory name */
+    /* The zip is named after the directory. If several books share that */
+    /* name, each gets its path below srcDir instead ("Series - Vol1"),  */
+    /* so that no book is skipped for, or replaces, another.             */
     bookName = filespec('NAME', bookDir)
+    if nameCount~allAt(translate(bookName))~items > 1 then
+        bookName = bookDir~substr(srcFull~length + 1)~strip('L', '\')~changeStr('\', ' - ')
     outZip   = outDir'\'bookName'.zip'
 
     if SysFileExists(outZip) & \overwrite then do
@@ -165,8 +166,8 @@ do bookDir over bookDirs
         call SysFileTree bookDir'\*', bookFiles., 'FOS'
         do bfi = 1 to bookFiles.0
             bf = strip(bookFiles.bfi)
-            ext = translate(right(bf, 4))
-            if ext = '.htm' | ext = 'html' | ext = '.pdf' then
+            ext = translate(right(bf, 5))        /* uppercase */
+            if right(ext, 4) = '.HTM' | ext = '.HTML' | right(ext, 4) = '.PDF' then
                 call emit '  +'  bf
         end
         iterate
@@ -231,7 +232,7 @@ end
 call emit ''
 call emit '=== Done ==='
 call emit '  Created :' created
-call emit '  Skipped :' skipped '(already exist; use /OVERWRITE to replace)'
+call emit '  Skipped :' skipped '(already exist; set overwrite to 1 to replace)'
 call emit '  Errors  :' errors
 exit (errors > 0)
 

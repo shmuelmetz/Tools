@@ -7,16 +7,21 @@ to a separate zip file. Supports HTML (`.htm`, `.html`) and PDF
 ## Usage
 
 ```
-rexx baen-extract.rex [/SRC:path] [/OUT:path] [/DRY] [/VERBOSE] [/OVERWRITE]
+rexx baen-extract.rex [srcDir] [outDir] [dryRun] [verbose] [overwrite]
 ```
 
-| Option | Default | Description |
+The arguments go by position; put a path with blanks in double quotes.
+
+| Argument | Default | Description |
 |---|---|---|
-| `/SRC:path` | `M:\BAEN` | Source directory tree |
-| `/OUT:path` | Current directory | Output directory for per-book zips |
-| `/DRY` | off | List books found without creating zips |
-| `/VERBOSE` | off | Show each file added to each zip |
-| `/OVERWRITE` | off | Replace existing output zips |
+| `srcDir` | `BAEN_SOURCE`, else `M:\BAEN` | Source directory tree |
+| `outDir` | Current directory | Output directory for per-book zips |
+| `dryRun` | `0` | `1`: list books found, and their files, without creating zips |
+| `verbose` | `0` | `1`: show each file added to each zip |
+| `overwrite` | `0` | `1`: replace existing output zips |
+
+Environment:
+- `BAEN_SOURCE` — the source directory tree, if `srcDir` is not given
 
 ## Directory structure assumed
 
@@ -31,6 +36,9 @@ M:\BAEN\
     Volume2\
       vol2.html
 ```
+
+If books in different series have the same directory name, each zip gets
+the series name too: `SeriesName - Volume1.zip`.
 
 ## Requirements
 
