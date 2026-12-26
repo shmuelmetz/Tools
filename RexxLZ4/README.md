@@ -59,6 +59,50 @@ instead, for testing and for data that will not compress.
 
 So: decode freely, compress deliberately.
 
+## The optional native encoder
+
+Compression is the one routine where native code pays, and `native/` holds
+it: `lz4native.c`, an ooRexx external function package of some 200 lines
+that encodes a block in C. It is written from the published block format,
+not derived from the reference implementation, so no third-party code
+enters this repository.
+
+Same 2,000,000 bytes of JSON, same machine:
+
+| Encoder | Time | Output |
+|---------|------|--------|
+| ooRexx `lz4EncodeBlock` | 4.07 s | 674,990 bytes |
+| `lz4native.dll` | 0.008 s | 675,731 bytes |
+
+About **500 times faster, for 0.1% more output**, and the block it produces
+decodes to the input and passes the frame, checksum and `mozLz40` checks in
+`lz4test.rex`.
+
+The library is optional. `lz4EncodeBlock` asks `lz4Native()` once whether it
+can be loaded; where it cannot, the Rexx encoder does the work, and nothing
+a caller does changes. The Rexx code stays the definition of the output,
+and `native/lz4nativetest.rex` checks every block the C routine makes
+against the Rexx decoder.
+
+Build it, with the library beside the package or anywhere on the library
+path:
+
+```
+cd native
+g++ -O2 -shared -o lz4native.dll -x c++ lz4native.c -x none \
+    -I"C:/Program Files/ooRexx/api" "C:/Program Files/ooRexx/api/rexx.lib"
+rexx lz4nativetest.rex
+```
+
+On Linux the same line builds `lz4native.so` with `-fPIC` and
+`-lrexx -lrexxapi`. The ooRexx API is a C++ API -- in C the context is a
+pointer to a table of function pointers and every call must pass the
+context again -- so it is built with a C++ compiler although it is written
+in the common subset.
+
+Decoding is left in Rexx: at 30 to 35 MiB/s it is not what anyone waits
+for, and a frame is checksum-bound in any case.
+
 ## Against the reference implementation
 
 lz4 v1.12.0 was built here with gcc 16.2 (MSYS2 MinGW-w64) and run on the
@@ -126,7 +170,8 @@ transcription of the specification, no vector for them being published.
 ## Requires
 
 ooRexx 5.2 or later. `SIGNAL ON` rather than the 5.3 `CATCH` clauses, so it
-runs on 5.2. There is no Classic REXX version: `MutableBuffer` and the
+runs on 5.2. Nothing else is required: the native encoder of `native/` is
+optional, and the package runs without it. There is no Classic REXX version: `MutableBuffer` and the
 `::routine` packaging are what make it both fast and tidy, and ooRexx does
 not exist on CMS or TSO, where such a version would have been the point.
 

@@ -536,16 +536,18 @@ were at the release tags. Written by Claude (Opus 5.5).
 
 ### RexxLZ4 (ooRexx)
 
-LZ4 in ooRexx, with no native code, no Java and no external library:
-decoding of the block format, decoding of the frame format with its content
-checksum verified, and compression by hash table and greedy matching.
+LZ4 in ooRexx, needing no Java and no external library: decoding of the
+block format, decoding of the frame format with its content checksum
+verified, and compression by hash table and greedy matching.
 Decoding runs at about 30 MiB/s on ooRexx 5.2 -- a 3.2 MB Firefox
 session store expands to 16.9 MB in half a second -- because LZ4 moves data
 in runs rather than byte by byte. Compressing is far slower, about
 0.9 MiB/s, at a ratio of 6.3 to 1 on JSON, which is a shade better than the
-reference implementation's own fast mode and about 90 times slower. Firefox's `mozLz40` container is
-a client of the package, in `mozlz4.cls`; `lz4.cls` knows about no
-application. Everything takes and returns byte
+reference implementation's own fast mode and about 90 times slower. An optional ooRexx external function package in `native/`, written from
+the same specification, encodes a block in C: about 500 times faster for
+0.1% more output, and the package runs without it. Firefox's `mozLz40`
+container is a client of the package, in `mozlz4.cls`; `lz4.cls` knows
+about no application. Everything takes and returns byte
 strings and nothing translates a code page. Written by Claude (Opus 5)
 from the LZ4 block and frame specifications. See
 [RexxLZ4/README.md](RexxLZ4/README.md).

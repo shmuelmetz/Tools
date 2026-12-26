@@ -185,17 +185,39 @@
   out~append(d2le(xxHash32(data, 0), 4))
   return out~string
 
+::routine lz4Native public
+/* Is the native encoder available? The library is optional: it is looked
+   for once, and its absence is not an error, since the Rexx encoder does
+   the same work. .local['LZ4.NATIVE'] holds 1 or 0 after the first call.
+   Raises no condition: a failure to load is an answer, not a fault. */
+  if .local~hasIndex('LZ4.NATIVE') then return .local['LZ4.NATIVE']
+  loaded = 0
+  signal on syntax name lz4NativeDone
+  if .context~package~loadLibrary('lz4native') then loaded = 1
+lz4NativeDone:
+  .local['LZ4.NATIVE'] = loaded
+  return loaded
+
 ::routine lz4EncodeBlock public
 /* Compress to one LZ4 block. level 0 stores the data as literals; level 1
    compresses: a hash of four bytes finds the most recent position with the
    same four, the match is extended, and the sequence is emitted.
    The format reserves the end of a block: no match may start in the last 12
-   bytes, and the last five bytes are always literals. */
+   bytes, and the last five bytes are always literals.
+   Where the native library of native/lz4native.c has been built and can be
+   loaded, level 1 is encoded by it instead, some two orders of magnitude
+   faster; the Rexx code below stays the fallback and the definition of the
+   output, and the two are checked against each other by lz4nativetest.rex. */
   use strict arg data, level = 1
 
   numeric digits 12
   len = data~length
   if level = 0 | len < 13 then return lz4StoredSequence(data)
+
+  if lz4Native() then do
+     block = LZ4NativeEncodeBlock(data)
+     if block \= .nil then return block         /* .nil: no storage, use Rexx */
+  end
 
   out = .MutableBuffer~new('', len + len % 255 + 16)
   tab. = ''                                      /* hash -> the last position */
