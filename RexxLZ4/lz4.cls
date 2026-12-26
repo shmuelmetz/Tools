@@ -2,6 +2,9 @@
 
    Public routines
      lz4DecodeBlock(data, maxSize)  an LZ4 block (no header) -> the bytes
+     lz4DecodeInto(buffer, data)    the same, appended to a MutableBuffer, so
+                                    that a match can reach into earlier output
+                                    (the frame format's linked blocks)
      lz4DecodeFrame(data)           an LZ4 frame (magic 04224D18) -> the bytes
      lz4EncodeBlock(data, level)    the bytes -> one LZ4 block
      lz4EncodeFrame(data, size, level)  the bytes -> an LZ4 frame
@@ -29,12 +32,23 @@
 */
 
 ::routine lz4DecodeBlock public
+/* Decode one block on its own. */
   use strict arg data, maxSize = 0
+
+  if maxSize = 0 then maxSize = data~length * 8
+  out = .MutableBuffer~new('', maxSize + 64)
+  call lz4DecodeInto out, data
+  return out~string
+
+::routine lz4DecodeInto public
+/* Decode one block, appending to a buffer that may already hold output. A
+   match may then reach back into what is there, which is what the frame
+   format calls linked blocks: the reference lz4 command writes them by
+   default, and a block of such a frame does not decode on its own. */
+  use strict arg out, data
 
   numeric digits 12
   size = data~length
-  if maxSize = 0 then maxSize = size * 8
-  out = .MutableBuffer~new('', maxSize + 64)
   pos = 1
 
   do while pos <= size
@@ -87,7 +101,7 @@
         out~append(copies(piece, matchLen % offset + 1)~left(matchLen))
      end
   end
-  return out~string
+  return
 
 ::routine lz4DecodeFrame public
   use strict arg data
@@ -128,7 +142,7 @@
      pos = pos + bsize
      if blockCksum then pos = pos + 4
      if stored then out~append(block)
-            else out~append(lz4DecodeBlock(block))
+            else call lz4DecodeInto out, block
   end
 
   if contentCksum, pos + 3 <= data~length then do
