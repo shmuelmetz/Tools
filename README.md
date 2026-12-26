@@ -534,6 +534,15 @@ replaced, and lines over 80 columns are wrapped. Each submission is
 built from the released zips, and from the readmes and license as they
 were at the release tags. Written by Claude (Opus 5.5).
 
+### FirefoxSession (ooRexx)
+
+Report on and tidy a Firefox session store: count, list and sort the
+tabs, close duplicates, and close the YouTube tabs whose video is
+private or removed. The container comes from RexxLZ4 and the JSON from
+ooRexx json.cls, so neither format is implemented twice. Nothing is
+written without --apply, every write backs the file up and verifies its
+round trip, and a write is refused while Firefox is running.
+
 ### RexxLZ4 (ooRexx)
 
 LZ4 in ooRexx, needing no Java and no external library: decoding of the
