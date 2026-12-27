@@ -1,4 +1,4 @@
-/* Developed with AI assistance from Claude (Anthropic) -- 20 Jul 2026 */
+/* Developed with LLM assistance from Claude (Anthropic) -- 20 Jul 2026 */
 /* reconstruct.rex - full script, main routine first, DO-group style */
 
 parse arg argLine

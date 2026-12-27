@@ -1,4 +1,4 @@
-/* Developed with AI assistance from Claude (Anthropic) -- 24 Oct 2026 */
+/* Developed with LLM assistance from Claude (Anthropic) -- 24 Oct 2026 */
 /* groupsio2mbox.rex -- convert groups.io message JSON to mbox
 
    Usage: rexx groupsio2mbox.rex file.json [file.json ...]

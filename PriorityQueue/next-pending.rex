@@ -1,5 +1,5 @@
 #!/usr/bin/env rexx
-/* Developed with AI assistance from Claude (Anthropic) -- 20 Jul 2026 */
+/* Developed with LLM assistance from Claude (Anthropic) -- 20 Jul 2026 */
 /* next-pending.rex
  *
  * Generic priority-queue bookkeeping: given a flat text queue file and a

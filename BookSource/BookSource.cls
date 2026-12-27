@@ -1,5 +1,5 @@
 #!/usr/bin/env rexx
-/* Developed with AI assistance from Claude Sonnet 5 (Anthropic) -- 21 Jul 2026 */
+/* Developed with LLM assistance from Claude Sonnet 5 (Anthropic) -- 21 Jul 2026 */
 /* BookSource.cls
  *
  * Abstract BookSource hierarchy for book inventory/import/export, covering

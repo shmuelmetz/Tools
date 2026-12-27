@@ -1,5 +1,5 @@
 #!/usr/bin/env rexx
-/* Developed with AI assistance from Claude (Anthropic) -- 03 Sep 2026 */
+/* Developed with LLM assistance from Claude (Anthropic) -- 03 Sep 2026 */
 /* implementation-details.rex
  *
  * Reports the interpreter's own self-description: PARSE SOURCE, PARSE

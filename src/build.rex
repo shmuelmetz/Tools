@@ -1,4 +1,4 @@
-/* Developed with AI assistance from Claude (Anthropic) -- 20 Jul 2026 */
+/* Developed with LLM assistance from Claude (Anthropic) -- 20 Jul 2026 */
 /* build.rex
  *
  * Prepend the appropriate platform-specific first line to a script

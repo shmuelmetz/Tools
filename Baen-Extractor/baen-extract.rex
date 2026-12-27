@@ -1,5 +1,5 @@
 #!/usr/bin/env rexx
-/* Developed with AI assistance from Claude Sonnet 5 (Anthropic) -- 21 Jul 2026 */
+/* Developed with LLM assistance from Claude Sonnet 5 (Anthropic) -- 21 Jul 2026 */
 /* baen-extract.rex
  *
  * Extracts each book in a Baen Free Library archive to a separate zip.
