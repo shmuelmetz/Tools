@@ -612,3 +612,5 @@ dependencies). Other tools are MIT licensed.
 
 Seymour J. Metz (H: Shmuel שמואל בן לייביש ולאה) <smetz3@gmu.edu>
 https://mason.gmu.edu/~smetz3
+
+[docs/MANUALS.md](docs/MANUALS.md) lists the reference manuals this project is read against, each with its local path and a URL to fetch it from.
